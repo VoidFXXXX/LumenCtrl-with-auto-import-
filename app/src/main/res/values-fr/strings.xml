@@ -532,6 +532,17 @@
     <string name="exporting_library">Exportation de la bibliothèque…</string>
     <string name="exporting_library_x_of_x">Exportation de la bibliothèque · %1$d sur %2$d</string>
     <string name="library_exported">Bibliothèque exportée</string>
+    <string name="library_exported_damaged">Bibliothèque exportée. Retouches ou listes illisibles dedans : %1$d.</string>
+    <string name="library_export_password_gone">Rien n\'a été exporté : le mot de passe était perdu. Réessayez.</string>
+    <string name="settings_unreadable">Vos réglages ne peuvent pas être lus</string>
+    <string name="settings_unreadable_body">Le fichier de vos réglages est endommagé ou vide. Rien n\'a été modifié. Tant qu\'il ne peut pas être lu, les réglages par défaut s\'appliquent, avec tout ce qui masque ou protège activé, et les changements de réglages ne sont pas enregistrés.</string>
+    <string name="settings_unreadable_try_again">Réessayer</string>
+    <string name="settings_unreadable_start_over">Recommencer</string>
+    <string name="settings_unreadable_still">Les réglages ne peuvent toujours pas être lus.</string>
+    <string name="settings_unreadable_sure">Recommencer avec les réglages par défaut ?</string>
+    <string name="settings_unreadable_sure_body">Vous devrez refaire vos propres réglages. Les options comme « Masquer dans les captures d\'écran » seront désactivées. Le fichier endommagé est conservé.</string>
+    <string name="settings_unreadable_back">Retour</string>
+    <string name="settings_unreadable_failed">Cela n\'a pas fonctionné.</string>
     <string name="library_export_failed_x">Échec de l\'exportation de la bibliothèque : %1$s</string>
     <string name="reading_library_file">Lecture du fichier de bibliothèque…</string>
     <string name="not_a_lumenctrl_library_file">Ce n\'est pas un fichier de bibliothèque LumenCtrl</string>
@@ -581,6 +592,8 @@
     <string name="lock_prompt_title">Déverrouiller LumenCtrl</string>
     <string name="lock_repeat_pin">Saisissez à nouveau le même code</string>
     <string name="lock_save_failed">Impossible d\'enregistrer le code. Réessayez.</string>
+    <string name="lock_erase_failed">Le verrouillage est toujours actif : un élément n\'a pas pu être supprimé. Réessayez, ou effacez le stockage de LumenCtrl dans les paramètres Android.</string>
+    <string name="lock_off_failed">Le verrouillage n\'a pas pu être désactivé et reste actif. Réessayez.</string>
     <string name="lock_title">Verrouillé</string>
     <string name="lock_too_many">Trop de tentatives. Réessayez dans %1$d s</string>
     <string name="lock_turn_off">Désactiver le verrouillage</string>

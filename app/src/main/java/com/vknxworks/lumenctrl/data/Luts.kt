@@ -114,6 +114,9 @@ object Luts {
         lut
     }
 
+    /** Forgets the tables in memory (after they were deleted). */
+    fun forgetCached() = synchronized(lock) { cache.clear() }
+
     private fun write(f: File, lut: CubeLut) {
         val tmp = File(f.path + ".tmp")
         DataOutputStream(tmp.outputStream().buffered()).use { out ->

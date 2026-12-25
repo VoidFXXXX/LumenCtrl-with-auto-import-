@@ -665,11 +665,11 @@ private fun PinLockScreen() {
                     val a = activity
                     if (!AppLock.screenLockSet(context)) {
                         // No screen lock on the phone to confirm with: reset as before.
-                        scope.launch { c.forgetEverything() }
+                        scope.launch { if (!c.forgetEverything()) message = context.getString(R.string.lock_erase_failed) }
                     } else if (a != null && !a.isFinishing && !a.isDestroyed) {
                         // Only the phone's owner may reset it: confirm with the phone's own screen lock first.
                         AppLock.screenLockAuthenticate(a, onCancel = {}) { error ->
-                            if (error == null) scope.launch { c.forgetEverything() } else message = error
+                            if (error == null) scope.launch { if (!c.forgetEverything()) message = context.getString(R.string.lock_erase_failed) } else message = error
                         }
                     }
                 }) { Text(stringResource(R.string.lock_forgot_confirm), color = LockError) }
@@ -746,7 +746,7 @@ private fun PinSetupScreen(
     fun finish(newPin: String) {
         busy = true
         scope.launch {
-            runCatching { onDone(newPin) }.onFailure { busy = false; wrong(context.getString(R.string.lock_save_failed)) }
+            runCatching { onDone(newPin) }.onFailure { busy = false; wrong(context.getString(if (verifyOnly) R.string.lock_off_failed else R.string.lock_save_failed)) }
         }
     }
 
@@ -1019,8 +1019,8 @@ interface LockHost {
     fun disableLock()
     /** A new PIN in the place of a lock whose key was lost; everything stays. */
     suspend fun replaceLostLock(pin: String)
-    /** "Forgot PIN?": deletes what the lock protects, resets settings and turns the lock off. */
-    suspend fun forgetEverything()
+    /** "Forgot PIN?": deletes what the lock protects, resets settings and turns the lock off. False: something is left, and the lock is still on. */
+    suspend fun forgetEverything(): Boolean
     fun onUnlocked()
     /** LumenCtrl only: "Cancel" while moving from the old screen-lock lock to a PIN. */
     fun cancelUpgrade()

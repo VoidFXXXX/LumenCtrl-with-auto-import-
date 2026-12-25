@@ -166,7 +166,7 @@ fun SettingsScreen(vm: LumenViewModel) {
             when {
                 uri == null -> pw?.fill('\u0000')
                 // The app was restarted while the file picker was open: the password is gone, so nothing is written.
-                pw == null -> runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                pw == null -> vm.passwordGone(uri)
                 else -> vm.exportLibrary(uri, pw)
             }
         }
@@ -182,11 +182,11 @@ fun SettingsScreen(vm: LumenViewModel) {
         }
         Section(tr(R.string.settings_file)) {
             CtrlRow(tr(R.string.export_settings), tr(R.string.export_settings_subtitle)) {
-                CtrlButton(tr(R.string.export), onClick = { exportSet.launch("LumenCtrl-settings.json") })
+                CtrlButton(tr(R.string.export), onClick = { if (s.mayChange()) exportSet.launch("LumenCtrl-settings.json") })
             }
             Divider()
             CtrlRow(tr(R.string.import_settings), tr(R.string.import_settings_subtitle)) {
-                CtrlButton(tr(R.string.import_), onClick = { importSet.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
+                CtrlButton(tr(R.string.import_), onClick = { if (s.mayChange()) importSet.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) })
             }
         }
         vm.pendingSettings?.let { incoming ->

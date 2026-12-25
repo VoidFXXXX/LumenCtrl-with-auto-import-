@@ -46,7 +46,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -123,30 +129,49 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
      * lock protects is deleted (the library, presets and LUTs), the settings are reset and the lock is turned off.
      * Exports already saved to Pictures/Lumen and Movies/Lumen are not touched.
      */
-    override suspend fun forgetEverything() {
-        // Written down first and taken away last: if the app is ended halfway, the next start finishes the job.
-        val started = File(getApplication<Application>().filesDir, RESET_MARK)
-        withContext(Dispatchers.IO) { runCatching { started.createNewFile() } }
-        openJob?.cancel(); loadedFor = null
-        if (openPhoto != null) { openPhoto = null; preview = null; basePreview = null; baseDenoised = null; denoised = null; screen = Screen.LIBRARY }
-        pendingShare = emptyList(); pendingEdit = null
+    override suspend fun forgetEverything(): Boolean {
+        // On a job of the app's own: it goes on when the lock screen is made anew, for example after turning the phone.
+        val running = reset?.takeIf { it.isActive } ?: viewModelScope.async { eraseAll() }.also { reset = it }
+        return running.await()
+    }
+
+    private var reset: Deferred<Boolean>? = null
+
+    private suspend fun eraseAll(): Boolean {
         val app = getApplication<Application>()
-        withContext(Dispatchers.IO) {
-            File(app.filesDir, "library").listFiles()?.forEach { it.deleteRecursively() }
-            app.filesDir.listFiles { f -> f.name.startsWith("presets.json") }?.forEach { it.delete() }
-            File(app.filesDir, "luts").listFiles()?.forEach { it.deleteRecursively() }
-            File(app.filesDir, "import-staging").deleteRecursively()
-            app.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
-        }
+        // Written down first and taken away after everything is gone: if the app is ended halfway, the next start finishes the job.
+        val started = File(app.filesDir, RESET_MARK)
+        withContext(Dispatchers.IO) { runCatching { started.createNewFile() } }
+        // Whatever is still at work here ends first: an import, an edit being saved, an export. What it wrote goes with the rest.
+        denoiseCancel = true
+        val own = currentCoroutineContext().job
+        val others = viewModelScope.coroutineContext.job.children.filter { it !== own }.toList()
+        others.forEach { it.cancel() }
+        val quiet = withTimeoutOrNull(RESET_WAIT_MS) { others.joinAll() } != null
+        loadedFor = null
+        if (openPhoto != null) { openPhoto = null; preview = null; basePreview = null; baseDenoised = null; denoised = null }
+        if (screen != Screen.LIBRARY) screen = Screen.LIBRARY
+        pendingShare = emptyList(); pendingEdit = null
+        cancelImport(); cancelPassword(); pendingSettings = null; shareRequest = null; unreadable = null
+        busy = null; denoiseProgress = null; denoiseModel = null
+        val gone = quiet && withContext(Dispatchers.IO) { com.vknxworks.lumenctrl.data.eraseFiles(app.filesDir, app.cacheDir) }
         catalog.forgetCachedMeta()
-        settings.resetAll()
-        vault.disable()
-        withContext(Dispatchers.IO) { started.delete() }
-        legacyLock = false
-        AppLock.markUnlocked()
+        com.vknxworks.lumenctrl.data.Luts.forgetCached()
+        // The mark goes before the lock: what is made after a finished reset must never go at a later start.
+        val done = gone && settings.resetAll() && withContext(Dispatchers.IO) { started.delete() || !started.exists() } &&
+            withContext(Dispatchers.Default) { runCatching { vault.disable() }.isSuccess }
+        if (done) {
+            legacyLock = false
+            AppLock.markUnlocked()
+        } else {
+            // Said on the lock screen, where it can be tried again. Someone who then opens the app with the PIN goes on using it.
+            withContext(Dispatchers.IO) { started.delete() }
+        }
         selection = emptySet()
+        allPhotos = emptyList(); albums = emptyList()
         refresh()
         loadLooks()
+        return done
     }
 
     override fun onUnlocked() {
@@ -455,6 +480,8 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
 
     fun exportSettings(uri: Uri) {
         val app = getApplication<Application>()
+        // The standard ones never leave as if they were yours.
+        if (!settings.mayChange()) { message = tr(R.string.settings_unreadable); dropDocument(uri); return }
         val json = settings.toFileJson()
         viewModelScope.launch {
             runCatching {
@@ -467,6 +494,7 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
     }
 
     fun inspectSettings(uri: Uri) {
+        if (!settings.mayChange()) return
         val app = getApplication<Application>()
         viewModelScope.launch {
             runCatching {
@@ -506,6 +534,17 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
     /** The password of [pendingImport], kept only until the import ran or was cancelled. */
     private var importPassword: CharArray? = null
 
+    /** Nothing was written in the new file at [uri]: it goes again. */
+    private fun dropDocument(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(getApplication<Application>().contentResolver, uri) } }
+    }
+
+    /** The app was started again while Android's file page was open, and the password for the new file is gone. */
+    fun passwordGone(uri: Uri) {
+        dropDocument(uri)
+        message = tr(R.string.library_export_password_gone)
+    }
+
     /** Writes the library to [uri], password-protected when [password] is given (it is wiped afterwards). */
     fun exportLibrary(uri: Uri, password: CharArray? = null) {
         viewModelScope.launch {
@@ -514,7 +553,7 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
                 withContext(Dispatchers.IO) {
                     archive.export(uri, password) { done, total -> viewModelScope.launch { busy = tr(R.string.exporting_library_x_of_x, done, total) } }
                 }
-            }.onSuccess { message = tr(R.string.library_exported) }
+            }.onSuccess { damaged -> message = if (damaged == 0) tr(R.string.library_exported) else tr(R.string.library_exported_damaged, damaged) }
                 .onFailure {
                     // Nothing half-written stays behind.
                     withContext(Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(getApplication<Application>().contentResolver, uri) } }
@@ -676,7 +715,12 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
             File(app.cacheDir, "export").deleteRecursively()
         }
         // "Forgot PIN?" was cut off: finish it. The lock screen stays until everything is gone.
-        if (File(app.filesDir, RESET_MARK).exists()) viewModelScope.launch(Dispatchers.Main) { forgetEverything() }
+        val mark = File(app.filesDir, RESET_MARK)
+        if (mark.exists()) {
+            if (vault.enabled || legacyLock) viewModelScope.launch(Dispatchers.Main) { forgetEverything() }
+            // The lock is off already: that was the last step.
+            else viewModelScope.launch(Dispatchers.IO) { mark.delete() }
+        }
         refresh(); loadLooks()
     }
 
@@ -1478,6 +1522,8 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
         /** Music copied into the library: generous for long songs in lossless formats. */
         /** There from the start of "Forgot PIN?" until everything is erased and the lock is off. */
         const val RESET_MARK = "reset-started"
+        /** How long "Forgot PIN?" waits for work that is still writing. */
+        const val RESET_WAIT_MS = 20_000L
         const val MAX_MUSIC_BYTES = 300L * 1024 * 1024
     }
 }

@@ -1,6 +1,9 @@
 package com.vknxworks.lumenctrl.data
 
 import android.content.Context
+import com.vknxworks.lumenctrl.data.lock.TwicePrefs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,38 +24,78 @@ enum class LockTimeout(val label: Int, val millis: Long) {
 
 /** App preferences, kept in private SharedPreferences and exposed as Compose state. */
 class Settings(context: Context) {
-    private val prefs = context.getSharedPreferences("lumen", Context.MODE_PRIVATE)
+    private val prefs = TwicePrefs.of(context, "lumen")
+
+    /**
+     * They can't be read, nor their copy: that is never "nothing was set". What hides or protects something counts as on,
+     * the rest as standard, and nothing is saved until they are back or you start over.
+     */
+    var unreadable by mutableStateOf(prefs.unreadable); private set
+    /** Say that they can't be read: once per start, and when a change was refused. */
+    var askUnreadable by mutableStateOf(prefs.unreadable)
 
     /**
      * The old app lock (the phone's screen lock, before LumenCtrl had its own PIN). Only read to move people who had
      * it on to the PIN lock; the PIN lock itself lives in data/lock/LockVault.
      */
-    var appLock by mutableStateOf(prefs.getBoolean("appLock", false)); private set
+    var appLock by mutableStateOf(false); private set
     /** Lock again after this long away; 1 minute, as LumenCtrl always did, until you choose. */
-    var lockTimeout by mutableStateOf(
-        runCatching { LockTimeout.valueOf(prefs.getString("lockTimeout", LockTimeout.MINUTE_1.name)!!) }.getOrDefault(LockTimeout.MINUTE_1),
-    ); private set
-    var hideInScreenshots by mutableStateOf(prefs.getBoolean("hideShots", false)); private set
-    var hideInRecents by mutableStateOf(prefs.getBoolean("hideRecents", false)); private set
-    var accent by mutableIntStateOf(prefs.getInt("accent", 0)); private set
-    var export by mutableStateOf(loadExport()); private set
+    var lockTimeout by mutableStateOf(LockTimeout.MINUTE_1); private set
+    var hideInScreenshots by mutableStateOf(false); private set
+    var hideInRecents by mutableStateOf(false); private set
+    var accent by mutableIntStateOf(0); private set
+    var export by mutableStateOf(ExportOptions()); private set
 
-    fun updateAppLock(v: Boolean) { appLock = v; prefs.edit().putBoolean("appLock", v).apply() }
-    fun updateHideInScreenshots(v: Boolean) { hideInScreenshots = v; prefs.edit().putBoolean("hideShots", v).apply() }
-    fun updateHideInRecents(v: Boolean) { hideInRecents = v; prefs.edit().putBoolean("hideRecents", v).apply() }
-    fun updateAccent(i: Int) { accent = i; prefs.edit().putInt("accent", i).apply() }
-    fun updateLockTimeout(t: LockTimeout) { lockTimeout = t; prefs.edit().putString("lockTimeout", t.name).apply() }
+    init { load() }
 
-    /** Back to the defaults ("Forgot PIN?"). */
-    fun resetAll() {
-        prefs.edit().clear().commit()
-        appLock = false; hideInScreenshots = false; hideInRecents = false; accent = 0
-        lockTimeout = LockTimeout.MINUTE_1
+    private fun load() {
+        unreadable = prefs.unreadable
+        appLock = prefs.getBoolean("appLock", false)
+        lockTimeout = if (unreadable) LockTimeout.IMMEDIATELY
+        else runCatching { LockTimeout.valueOf(prefs.getString("lockTimeout", LockTimeout.MINUTE_1.name)!!) }.getOrDefault(LockTimeout.MINUTE_1)
+        hideInScreenshots = prefs.getBoolean("hideShots", unreadable)
+        hideInRecents = prefs.getBoolean("hideRecents", unreadable)
+        accent = prefs.getInt("accent", 0)
         export = loadExport()
     }
 
+    /** False: they can't be read, so nothing is changed; the app says so. */
+    fun mayChange(): Boolean {
+        if (unreadable) askUnreadable = true
+        return !unreadable
+    }
+
+    /** "Try again". True when they are there. Reads the disk. */
+    suspend fun tryAgain(): Boolean {
+        withContext(Dispatchers.IO) { prefs.reload() }
+        load()
+        return !unreadable
+    }
+
+    /** Your own choice: goes on with the standard ones; what can't be read is kept under another name. */
+    suspend fun startOver(): Boolean {
+        withContext(Dispatchers.IO) { prefs.startNew() }
+        load()
+        return !unreadable
+    }
+
+    fun updateAppLock(v: Boolean) { appLock = v; prefs.edit().putBoolean("appLock", v).apply() }
+    fun updateHideInScreenshots(v: Boolean) { if (mayChange()) { hideInScreenshots = v; prefs.edit().putBoolean("hideShots", v).apply() } }
+    fun updateHideInRecents(v: Boolean) { if (mayChange()) { hideInRecents = v; prefs.edit().putBoolean("hideRecents", v).apply() } }
+    fun updateAccent(i: Int) { if (mayChange()) { accent = i; prefs.edit().putInt("accent", i).apply() } }
+    fun updateLockTimeout(t: LockTimeout) { if (mayChange()) { lockTimeout = t; prefs.edit().putString("lockTimeout", t.name).apply() } }
+
+    /** Back to the defaults ("Forgot PIN?"), also what was put aside. False: something is left on the disk. */
+    suspend fun resetAll(): Boolean {
+        val gone = withContext(Dispatchers.IO) { prefs.forget() }
+        load()
+        return gone
+    }
+
     fun updateExport(o: ExportOptions) {
+        // Counts for this export either way.
         export = o
+        if (unreadable) return
         prefs.edit()
             .putString("exFormat", o.format.name).putInt("exQuality", o.quality)
             .putInt("exMax", o.maxDim ?: 0).putString("exMeta", o.metadata.name)
@@ -152,9 +195,9 @@ class Settings(context: Context) {
         format = runCatching { ExportFormat.valueOf(prefs.getString("exFormat", "JPEG")!!) }.getOrDefault(ExportFormat.JPEG),
         quality = prefs.getInt("exQuality", 92),
         maxDim = prefs.getInt("exMax", 0).takeIf { it > 0 },
-        metadata = runCatching { MetadataMode.valueOf(prefs.getString("exMeta", "NO_LOCATION")!!) }.getOrDefault(MetadataMode.NO_LOCATION),
+        metadata = runCatching { MetadataMode.valueOf(prefs.getString("exMeta", "NO_LOCATION")!!) }.getOrDefault(MetadataMode.NO_LOCATION).let { if (unreadable) MetadataMode.NONE else it },
         watermark = prefs.getString("exWatermark", "")!!.ifBlank { null },
-        embedEditRecord = prefs.getBoolean("exRecord", true),
+        embedEditRecord = prefs.getBoolean("exRecord", !unreadable),
         hdr = prefs.getBoolean("exHdr", true),
     )
 }

@@ -532,6 +532,17 @@
     <string name="exporting_library">Mediathek wird exportiert…</string>
     <string name="exporting_library_x_of_x">Mediathek wird exportiert · %1$d von %2$d</string>
     <string name="library_exported">Mediathek exportiert</string>
+    <string name="library_exported_damaged">Mediathek exportiert. %1$d der Bearbeitungen oder Listen darin sind nicht lesbar.</string>
+    <string name="library_export_password_gone">Nichts exportiert: Das Passwort war weg. Versuch es noch einmal.</string>
+    <string name="settings_unreadable">Deine Einstellungen können nicht gelesen werden</string>
+    <string name="settings_unreadable_body">Die Datei mit deinen Einstellungen ist beschädigt oder leer. Es wurde nichts geändert. Solange sie nicht gelesen werden kann, gelten die Standardeinstellungen, wobei alles eingeschaltet ist, was etwas verbirgt oder schützt, und Änderungen an Einstellungen werden nicht gespeichert.</string>
+    <string name="settings_unreadable_try_again">Erneut versuchen</string>
+    <string name="settings_unreadable_start_over">Neu beginnen</string>
+    <string name="settings_unreadable_still">Die Einstellungen können immer noch nicht gelesen werden.</string>
+    <string name="settings_unreadable_sure">Mit den Standardeinstellungen neu beginnen?</string>
+    <string name="settings_unreadable_sure_body">Deine eigenen Einstellungen musst du neu vornehmen. Optionen wie „In Screenshots verbergen“ sind dann aus. Die beschädigte Datei wird aufbewahrt.</string>
+    <string name="settings_unreadable_back">Zurück</string>
+    <string name="settings_unreadable_failed">Das hat nicht geklappt.</string>
     <string name="library_export_failed_x">Mediathek-Export fehlgeschlagen: %1$s</string>
     <string name="reading_library_file">Mediathekdatei wird gelesen…</string>
     <string name="not_a_lumenctrl_library_file">Das ist keine LumenCtrl-Mediathekdatei</string>
@@ -581,6 +592,8 @@
     <string name="lock_prompt_title">LumenCtrl entsperren</string>
     <string name="lock_repeat_pin">Gib dieselbe PIN noch einmal ein</string>
     <string name="lock_save_failed">PIN konnte nicht gespeichert werden. Versuch es noch einmal.</string>
+    <string name="lock_erase_failed">Die App-Sperre ist noch an: Etwas konnte nicht gelöscht werden. Versuche es erneut oder lösche den Speicher von LumenCtrl in den Android-Einstellungen.</string>
+    <string name="lock_off_failed">Die Sperre konnte nicht ausgeschaltet werden und ist noch an. Versuche es noch einmal.</string>
     <string name="lock_title">Gesperrt</string>
     <string name="lock_too_many">Zu viele Versuche. Versuch es in %1$d s erneut</string>
     <string name="lock_turn_off">App-Sperre ausschalten</string>

@@ -4,6 +4,18 @@ What changed in each LumenCtrl release. Every release on the [Releases page](htt
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.13.6 (2026-12-26)
+
+CHECKED_LINE
+
+### Fixed
+- **A damaged file can no longer turn the app lock off.** Android reads such a file as empty, and LumenCtrl then took it for "no PIN was ever set". The lock now has a second copy. If neither can be read, LumenCtrl stays locked and offers the reset with the phone's own screen lock.
+- **Turning the app lock off only counts once that's saved.** If it can't be saved, for example on a full phone, the lock stays on with the same PIN and says so.
+- **Settings that can't be read are no longer taken for the standard ones.** They have a second copy too. If neither can be read, LumenCtrl says so, keeps the file, and lets you try again or start over. Until then "Hide in screenshots" and "Hide in recent apps" count as on, the app locks as soon as you leave it, and the settings file isn't exported or imported.
+- **"Forgot PIN?" only turns the lock off when everything is really gone.** Work that is still running, such as an import, is stopped first, so nothing appears in the library afterwards. If something can't be deleted, the lock stays on and says so. Before, a file that couldn't be deleted was left behind without a word.
+- A library export says how many edits or lists in it can't be read. They are still copied exactly as they are.
+- If Android closed LumenCtrl while you chose where to save a library with a password, LumenCtrl now says that nothing was exported.
+
 ## v0.13.5 (2026-12-25)
 
 Checked on a Samsung Galaxy S9 with made-up photos, in a build shrunk like the released one. In 0.13.4, opening and closing a photo whose edit couldn't be read deleted that edit and its AI mask. After the update to 0.13.5 all edits, masks, versions and albums were still there, and opening and closing a photo changed no file. An edit that couldn't be read stayed as it was and was back, masks included, once the file was readable again; after "Start over" it came back as a saved version. Albums and presets that couldn't be read stayed too. Only checked by automatic tests: the list of LUTs, a photo's name and rating, and the library file.

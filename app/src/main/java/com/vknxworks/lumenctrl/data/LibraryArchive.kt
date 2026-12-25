@@ -43,9 +43,9 @@ class LibraryArchive(private val context: Context) {
     /**
      * Writes the whole library to [uri]. With a [password] the ZIP is written password-protected ([ProtectedFile]:
      * encrypted while it is written, never as an ordinary ZIP first). [onProgress] gets (files done, files in
-     * total). Call off the main thread.
+     * total). Returns how many of the lists and edits in it can't be read. Call off the main thread.
      */
-    fun export(uri: Uri, password: CharArray?, onProgress: (Int, Int) -> Unit) {
+    fun export(uri: Uri, password: CharArray?, onProgress: (Int, Int) -> Unit): Int {
         val all = libDir.listFiles() ?: error("Can't read the library")
         // Everything exactly as it is stored, also what can't be read now.
         val files = all.filter { it.isFile && (LIBRARY_FILE.matches(it.name) || it.name == "albums.json") }.sortedBy { it.name }
@@ -91,7 +91,12 @@ class LibraryArchive(private val context: Context) {
             zip.closeEntry()
             onProgress(total, total)
         }
+        return (files + listOfNotNull(presets, File(context.filesDir, "luts/luts.json").takeIf { it.exists() })).count { it.name.endsWith(".json") && !isJson(it) }
     }
+
+    private fun isJson(f: File): Boolean = try {
+        org.json.JSONTokener(f.readText()).nextValue().let { it is JSONObject || it is JSONArray }
+    } catch (_: Exception) { false }
 
     // ------------------------------------------------------------------ import
 

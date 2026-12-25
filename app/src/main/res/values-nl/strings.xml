@@ -525,6 +525,17 @@
     <string name="exporting_library">Bibliotheek exporteren…</string>
     <string name="exporting_library_x_of_x">Bibliotheek exporteren · %1$d van %2$d</string>
     <string name="library_exported">Bibliotheek geëxporteerd</string>
+    <string name="library_exported_damaged">Bibliotheek geëxporteerd. %1$d van de bewerkingen of lijsten erin zijn niet leesbaar.</string>
+    <string name="library_export_password_gone">Niets geëxporteerd: het wachtwoord was weg. Probeer opnieuw.</string>
+    <string name="settings_unreadable">Je instellingen kunnen niet gelezen worden</string>
+    <string name="settings_unreadable_body">Het bestand met je instellingen is beschadigd of leeg. Er is niets gewijzigd. Zolang het niet gelezen kan worden, gelden de standaardinstellingen, met alles wat iets verbergt of beschermt ingeschakeld, en worden wijzigingen van instellingen niet bewaard.</string>
+    <string name="settings_unreadable_try_again">Opnieuw proberen</string>
+    <string name="settings_unreadable_start_over">Opnieuw beginnen</string>
+    <string name="settings_unreadable_still">De instellingen kunnen nog steeds niet gelezen worden.</string>
+    <string name="settings_unreadable_sure">Opnieuw beginnen met de standaardinstellingen?</string>
+    <string name="settings_unreadable_sure_body">Je moet je eigen instellingen opnieuw maken. Opties zoals \"Verbergen in screenshots\" staan dan uit. Het beschadigde bestand wordt bewaard.</string>
+    <string name="settings_unreadable_back">Terug</string>
+    <string name="settings_unreadable_failed">Dat is niet gelukt.</string>
     <string name="library_export_failed_x">Bibliotheek exporteren mislukt: %1$s</string>
     <string name="reading_library_file">Het bibliotheekbestand lezen…</string>
     <string name="not_a_lumenctrl_library_file">Dat is geen bibliotheekbestand van LumenCtrl</string>
@@ -572,6 +583,8 @@
     <string name="lock_prompt_title">LumenCtrl ontgrendelen</string>
     <string name="lock_repeat_pin">Geef dezelfde pincode nog eens in</string>
     <string name="lock_save_failed">Kan de pincode niet bewaren. Probeer opnieuw.</string>
+    <string name="lock_erase_failed">De app-vergrendeling staat nog aan: iets kon niet verwijderd worden. Probeer het opnieuw, of wis de opslag van LumenCtrl in de instellingen van Android.</string>
+    <string name="lock_off_failed">De vergrendeling kon niet worden uitgezet en staat nog aan. Probeer het opnieuw.</string>
     <string name="lock_title">Vergrendeld</string>
     <string name="lock_too_many">Te veel pogingen. Probeer opnieuw over %1$d s</string>
     <string name="lock_turn_off">App-vergrendeling uitzetten</string>

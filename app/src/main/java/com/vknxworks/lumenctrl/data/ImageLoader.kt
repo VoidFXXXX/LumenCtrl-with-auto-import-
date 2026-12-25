@@ -48,6 +48,8 @@ object ImageLoader {
             val tmp = File(f.path + ".tmp")
             tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
             if (!tmp.renameTo(f)) tmp.delete()
+            // Deleted meanwhile, also by "Forgot PIN?": no small copy stays behind.
+            if (!photo.original.exists()) f.delete()
         }
     }
 
