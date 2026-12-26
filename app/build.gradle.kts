@@ -110,7 +110,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
-    implementation("androidx.core:core-ktx:1.18.0")
+    implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.exifinterface:exifinterface:1.4.1")
     // On-device inference for AI masks and AI Denoise: LiteRT (TensorFlow Lite's successor),
     // standalone, no Play Services, no network, built for 16 KB memory pages.
