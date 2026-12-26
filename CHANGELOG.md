@@ -16,6 +16,7 @@ CHECKED_LINE
 - A library export says how many edits or lists in it can't be read. They are still copied exactly as they are.
 - If Android closed LumenCtrl while you chose where to save a library with a password, LumenCtrl now says that nothing was exported.
 - **An export that doesn't happen no longer deletes an earlier one.** If you picked an existing file to replace, and the export was refused or couldn't start, LumenCtrl deleted that file. It now only takes away a file that is empty.
+- After a wrong PIN, some of the keys you had pressed lost their background.
 
 ## v0.13.5 (2026-12-25)
 
