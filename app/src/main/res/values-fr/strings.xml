@@ -591,8 +591,9 @@
     <string name="lock_prompt_subtitle">Votre bibliothèque</string>
     <string name="lock_prompt_title">Déverrouiller LumenCtrl</string>
     <string name="lock_repeat_pin">Saisissez à nouveau le même code</string>
+    <string name="lock_saving">Enregistrement…</string>
     <string name="lock_save_failed">Impossible d\'enregistrer le code. Réessayez.</string>
-    <string name="lock_erase_failed">Le verrouillage est toujours actif : un élément n\'a pas pu être supprimé. Réessayez, ou effacez le stockage de LumenCtrl dans les paramètres Android.</string>
+    <string name="lock_erase_failed">Verrouillage toujours actif : tout n\'a pas été supprimé. Réessayez.</string>
     <string name="lock_off_failed">Le verrouillage n\'a pas pu être désactivé et reste actif. Réessayez.</string>
     <string name="lock_title">Verrouillé</string>
     <string name="lock_too_many">Trop de tentatives. Réessayez dans %1$d s</string>

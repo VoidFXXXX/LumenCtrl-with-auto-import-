@@ -582,8 +582,9 @@
     <string name="lock_prompt_subtitle">Je bibliotheek</string>
     <string name="lock_prompt_title">LumenCtrl ontgrendelen</string>
     <string name="lock_repeat_pin">Geef dezelfde pincode nog eens in</string>
+    <string name="lock_saving">Opslaan…</string>
     <string name="lock_save_failed">Kan de pincode niet bewaren. Probeer opnieuw.</string>
-    <string name="lock_erase_failed">De app-vergrendeling staat nog aan: iets kon niet verwijderd worden. Probeer het opnieuw, of wis de opslag van LumenCtrl in de instellingen van Android.</string>
+    <string name="lock_erase_failed">De vergrendeling staat nog aan: niet alles is gewist. Probeer opnieuw.</string>
     <string name="lock_off_failed">De vergrendeling kon niet worden uitgezet en staat nog aan. Probeer het opnieuw.</string>
     <string name="lock_title">Vergrendeld</string>
     <string name="lock_too_many">Te veel pogingen. Probeer opnieuw over %1$d s</string>

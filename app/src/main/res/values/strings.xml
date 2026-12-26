@@ -593,8 +593,9 @@
     <string name="lock_prompt_subtitle">Your library</string>
     <string name="lock_prompt_title">Unlock LumenCtrl</string>
     <string name="lock_repeat_pin">Enter the same PIN again</string>
+    <string name="lock_saving">Saving…</string>
     <string name="lock_save_failed">Couldn\'t save the PIN. Try again.</string>
-    <string name="lock_erase_failed">The app lock is still on: something couldn\'t be deleted. Try again, or clear LumenCtrl\'s storage in Android\'s settings.</string>
+    <string name="lock_erase_failed">The app lock is still on: not everything could be deleted. Try again.</string>
     <string name="lock_off_failed">The lock couldn\'t be turned off and is still on. Try again.</string>
     <string name="lock_title">Locked</string>
     <string name="lock_too_many">Too many tries. Try again in %1$d s</string>

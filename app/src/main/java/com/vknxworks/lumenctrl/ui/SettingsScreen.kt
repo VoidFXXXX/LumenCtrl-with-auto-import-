@@ -13,7 +13,6 @@ import com.vknxworks.lumenctrl.ui.ctrl.CtrlMenu
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlMenuItem
 import com.vknxworks.lumenctrl.ui.lock.AppLock
 import com.vknxworks.lumenctrl.ui.lock.PinRequest
-import com.vknxworks.lumenctrl.ui.lock.findActivity
 import com.vknxworks.lumenctrl.data.lock.LockVault
 import com.vknxworks.lumenctrl.data.LockTimeout
 import androidx.compose.foundation.clickable
@@ -21,8 +20,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -102,16 +99,7 @@ fun SettingsScreen(vm: LumenViewModel) {
                     if (bioAvailable || vault.biometricEnabled) tr(R.string.lock_fingerprint_subtitle) else tr(R.string.lock_fingerprint_unavailable),
                 ) {
                     CtrlToggle(vault.biometricEnabled, { on ->
-                        if (!on) vault.disableBiometric()
-                        else if (bioAvailable) {
-                            val activity = context.findActivity()
-                            val cipher = vault.biometricEnrolCipher()
-                            if (activity == null || cipher == null) vm.toast(tr(R.string.lock_fingerprint_setup_failed))
-                            else AppLock.biometricPrompt(
-                                activity, tr(R.string.lock_fingerprint_enable_title), tr(R.string.lock_fingerprint_enable_subtitle), cipher,
-                                onError = { err -> if (err != null) vm.toast(err) },
-                            ) { unlocked -> if (!vault.finishBiometricEnrol(unlocked)) vm.toast(tr(R.string.lock_fingerprint_setup_failed)) }
-                        }
+                        if (!on) vault.disableBiometric() else if (bioAvailable) AppLock.request = PinRequest.FINGERPRINT
                     }, tr(R.string.lock_fingerprint))
                 }
                 Divider()

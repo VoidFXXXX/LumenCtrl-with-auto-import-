@@ -8,6 +8,9 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 
 CHECKED_LINE
 
+### Changed
+- **Turning on fingerprint unlock asks for your PIN first.** That way nobody can add their own finger while the app happens to be open. If it is on already, nothing changes.
+
 ### Fixed
 - **A damaged file can no longer turn the app lock off.** Android reads such a file as empty, and LumenCtrl then took it for "no PIN was ever set". The lock now has a second copy. If neither can be read, LumenCtrl stays locked and offers the reset with the phone's own screen lock.
 - **Turning the app lock off only counts once that's saved.** If it can't be saved, for example on a full phone, the lock stays on with the same PIN and says so.
@@ -16,6 +19,10 @@ CHECKED_LINE
 - A library export says how many edits or lists in it can't be read. They are still copied exactly as they are.
 - If Android closed LumenCtrl while you chose where to save a library with a password, LumenCtrl now says that nothing was exported.
 - **An export that doesn't happen no longer deletes an earlier one.** If you picked an existing file to replace, and the export was refused or couldn't start, LumenCtrl deleted that file. It now only takes away a file that is empty.
+- Turning the lock off is refused when the app locks at that same moment.
+- Back and Cancel no longer leave a PIN page while your PIN is being checked or saved. The page says "Saving…" meanwhile.
+- The PIN keys no longer move when a longer message comes or goes.
+- The message when "Forgot PIN?" couldn't delete everything is short enough to be read whole.
 - After a wrong PIN, some of the keys you had pressed lost their background.
 
 ## v0.13.5 (2026-12-25)

@@ -145,7 +145,7 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
         legacyLock = false
     }
 
-    override fun disableLock() { vault.disable() }
+    override fun disableLock() = vault.turnOff()
 
     /**
      * The key behind the PIN can't be used any more and the fingerprint doesn't open the lock either. Unlike "Forgot
