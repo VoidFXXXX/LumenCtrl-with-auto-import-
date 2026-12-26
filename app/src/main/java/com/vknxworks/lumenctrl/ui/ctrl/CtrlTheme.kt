@@ -116,7 +116,7 @@ val ACCENTS get() = listOf(
 @Composable
 fun CtrlTheme(accentIndex: Int = 0, content: @Composable () -> Unit) {
     val pulseContext = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.remember(pulseContext.resources.configuration) { PulseAccent.load(pulseContext); 0 }
+    androidx.compose.runtime.remember(androidx.compose.ui.platform.LocalConfiguration.current) { PulseAccent.load(pulseContext); 0 }
     val a = ACCENTS.getOrElse(accentIndex) { ACCENTS[0] }
     val dark = isSystemInDarkTheme()
     // Ctrl Tonal: backgrounds, borders and text tones from the wallpaper, or from the chosen accent.
