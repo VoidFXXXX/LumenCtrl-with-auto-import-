@@ -43,9 +43,9 @@ class LibraryArchive(private val context: Context) {
     /**
      * Writes the whole library to [uri]. With a [password] the ZIP is written password-protected ([ProtectedFile]:
      * encrypted while it is written, never as an ordinary ZIP first). [onProgress] gets (files done, files in
-     * total). Returns how many of the lists and edits in it can't be read. Call off the main thread.
+     * total). [onBegun] is called once the file is open, so when what was in it is gone. Returns how many of the lists and edits in it can't be read. Call off the main thread.
      */
-    fun export(uri: Uri, password: CharArray?, onProgress: (Int, Int) -> Unit): Int {
+    fun export(uri: Uri, password: CharArray?, onBegun: () -> Unit, onProgress: (Int, Int) -> Unit): Int {
         val all = libDir.listFiles() ?: error("Can't read the library")
         // Everything exactly as it is stored, also what can't be read now.
         val files = all.filter { it.isFile && (LIBRARY_FILE.matches(it.name) || it.name == "albums.json") }.sortedBy { it.name }
@@ -54,6 +54,7 @@ class LibraryArchive(private val context: Context) {
         val total = files.size + luts.size + 2
         var done = 0
         val raw: OutputStream = context.contentResolver.openOutputStream(uri, "wt") ?: error("Can't write there")
+        onBegun()
         val out: OutputStream = if (password != null) ProtectingOutputStream(raw.buffered(1 shl 16), password) else raw
         ZipOutputStream(out.buffered(1 shl 16)).use { zip ->
             // Photos and videos are already compressed; fast compression is enough for the rest.

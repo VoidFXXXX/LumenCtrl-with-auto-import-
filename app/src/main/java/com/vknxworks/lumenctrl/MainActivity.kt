@@ -77,11 +77,11 @@ class MainActivity : ComponentActivity() {
             CtrlTheme(vm.settings.accent) {
                 PulseStatusBarHost(LocalCtrl.current.isDark) {
                     val s = vm.settings
-                    val legacyShowing = vm.legacyLock && !vm.legacyUnlocked
+                    val legacyShowing = vm.unsureLock || (vm.legacyLock && !vm.legacyUnlocked)
                     // "Hide in screenshots": always on while a lock or PIN screen shows.
                     val secure = s.hideInScreenshots || lockCovering(vm.vault) || legacyShowing
                     // "Hide in recent apps": always with the app lock on, so Recents never shows what's behind it.
-                    val blankRecents = s.hideInRecents || vm.vault.enabled || vm.legacyLock
+                    val blankRecents = s.hideInRecents || vm.vault.enabled || vm.legacyLock || vm.unsureLock
                     // No overlays over the lock and PIN screens, and their content hidden from accessibility misuse.
                     GuardWindow(lockCovering(vm.vault) || legacyShowing, sensitive = true)
                     LaunchedEffect(secure, blankRecents) { applyPrivacyFlags(secure, blankRecents) }
@@ -190,7 +190,7 @@ class MainActivity : ComponentActivity() {
                 android.os.CancellationSignal(), mainExecutor,
                 object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult) {
-                        vm.onLegacyUnlocked()
+                        if (vm.unsureLock) vm.onUnsureUnlocked() else vm.onLegacyUnlocked()
                     }
                 },
             )
@@ -206,7 +206,7 @@ private fun LumenApp(vm: LumenViewModel) {
     LaunchedEffect(vm.message) {
         vm.message?.let { snackbar.showSnackbar(it); vm.consumeMessage() }
     }
-    if (vm.settings.askUnreadable) com.vknxworks.lumenctrl.ui.SettingsNotice({ vm.settings.askUnreadable = false }, vm.settings::tryAgain, vm.settings::startOver)
+    if (vm.settings.askUnreadable) com.vknxworks.lumenctrl.ui.SettingsNotice({ vm.settings.askUnreadable = false }, vm::trySettingsAgain, vm::startSettingsOver)
     vm.unreadable?.let { com.vknxworks.lumenctrl.ui.UnreadableDialog(it.what, vm::tryReadingAgain, vm::startOver, vm::leaveUnreadable) }
     val shareTitle = stringResource(R.string.share_title)
     LaunchedEffect(vm.shareRequest) {

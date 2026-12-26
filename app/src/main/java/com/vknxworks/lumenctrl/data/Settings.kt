@@ -79,7 +79,7 @@ class Settings(context: Context) {
         return !unreadable
     }
 
-    fun updateAppLock(v: Boolean) { appLock = v; prefs.edit().putBoolean("appLock", v).apply() }
+    fun updateAppLock(v: Boolean) { if (unreadable) return; appLock = v; prefs.edit().putBoolean("appLock", v).apply() }
     fun updateHideInScreenshots(v: Boolean) { if (mayChange()) { hideInScreenshots = v; prefs.edit().putBoolean("hideShots", v).apply() } }
     fun updateHideInRecents(v: Boolean) { if (mayChange()) { hideInRecents = v; prefs.edit().putBoolean("hideRecents", v).apply() } }
     fun updateAccent(i: Int) { if (mayChange()) { accent = i; prefs.edit().putInt("accent", i).apply() } }

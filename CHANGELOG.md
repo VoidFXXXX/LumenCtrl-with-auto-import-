@@ -11,10 +11,11 @@ CHECKED_LINE
 ### Fixed
 - **A damaged file can no longer turn the app lock off.** Android reads such a file as empty, and LumenCtrl then took it for "no PIN was ever set". The lock now has a second copy. If neither can be read, LumenCtrl stays locked and offers the reset with the phone's own screen lock.
 - **Turning the app lock off only counts once that's saved.** If it can't be saved, for example on a full phone, the lock stays on with the same PIN and says so.
-- **Settings that can't be read are no longer taken for the standard ones.** They have a second copy too. If neither can be read, LumenCtrl says so, keeps the file, and lets you try again or start over. Until then "Hide in screenshots" and "Hide in recent apps" count as on, the app locks as soon as you leave it, and the settings file isn't exported or imported.
+- **Settings that can't be read are no longer taken for the standard ones.** They have a second copy too. If neither can be read, LumenCtrl says so, keeps the file, and lets you try again or start over. Until then "Hide in screenshots" and "Hide in recent apps" count as on, the app locks as soon as you leave it, and the settings file isn't exported or imported. Without a PIN, LumenCtrl then asks for the phone's own screen lock when it starts, because it can't know whether the lock of older versions was on.
 - **"Forgot PIN?" only turns the lock off when everything is really gone.** Work that is still running, such as an import, is stopped first, so nothing appears in the library afterwards. If something can't be deleted, the lock stays on and says so. Before, a file that couldn't be deleted was left behind without a word.
 - A library export says how many edits or lists in it can't be read. They are still copied exactly as they are.
 - If Android closed LumenCtrl while you chose where to save a library with a password, LumenCtrl now says that nothing was exported.
+- **An export that doesn't happen no longer deletes an earlier one.** If you picked an existing file to replace, and the export was refused or couldn't start, LumenCtrl deleted that file. It now only takes away a file that is empty.
 
 ## v0.13.5 (2026-12-25)
 

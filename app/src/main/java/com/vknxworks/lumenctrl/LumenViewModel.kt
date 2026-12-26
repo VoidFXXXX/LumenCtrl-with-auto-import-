@@ -89,8 +89,38 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
     var legacyLock by mutableStateOf(settings.appLock && !vault.enabled); private set
     var legacyUnlocked by mutableStateOf(false); private set
 
+    /**
+     * The settings can't be read, so it isn't known whether the old lock was on: then it counts as on, and the phone's
+     * screen lock is asked once, without the move to a PIN. On a phone without a screen lock there is nothing to ask.
+     */
+    var unsureLock by mutableStateOf(settings.unreadable && !vault.enabled && com.vknxworks.lumenctrl.ui.lock.AppLock.screenLockSet(app)); private set
+
     /** Something of the app is behind a lock screen right now. */
-    val lockShowing: Boolean get() = (vault.enabled && !AppLock.unlocked) || (legacyLock && !legacyUnlocked)
+    val lockShowing: Boolean get() = (vault.enabled && !AppLock.unlocked) || (legacyLock && !legacyUnlocked) || unsureLock
+
+    fun onUnsureUnlocked() {
+        unsureLock = false
+        screenLockSeen = true
+        AppLock.markUnlocked()
+        processPending()
+    }
+
+    /** The phone's screen lock was confirmed since the start. */
+    private var screenLockSeen = false
+
+    /** "Try again" on the settings. When they are back, the old lock counts at once if it was on. */
+    suspend fun trySettingsAgain(): Boolean = settings.tryAgain().also { if (it) oldLockAgain() }
+
+    suspend fun startSettingsOver(): Boolean = settings.startOver().also { if (it) oldLockAgain() }
+
+    private fun oldLockAgain() {
+        if (!settings.appLock) return
+        // A PIN was set meanwhile: that is the lock now.
+        if (vault.enabled) return settings.updateAppLock(false)
+        legacyUnlocked = false
+        legacyLock = true
+        if (screenLockSeen) onLegacyUnlocked()
+    }
 
     /** The old lock was unlocked: now choose an app PIN. */
     fun onLegacyUnlocked() {
@@ -534,9 +564,9 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
     /** The password of [pendingImport], kept only until the import ran or was cancelled. */
     private var importPassword: CharArray? = null
 
-    /** Nothing was written in the new file at [uri]: it goes again. */
+    /** Nothing was written in the file at [uri]: a new one goes again, an existing one that was picked stays. */
     private fun dropDocument(uri: Uri) {
-        viewModelScope.launch(Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(getApplication<Application>().contentResolver, uri) } }
+        viewModelScope.launch(Dispatchers.IO) { com.vknxworks.lumenctrl.data.ChosenFile.deleteIfEmpty(getApplication<Application>().contentResolver, uri) }
     }
 
     /** The app was started again while Android's file page was open, and the password for the new file is gone. */
@@ -549,14 +579,16 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
     fun exportLibrary(uri: Uri, password: CharArray? = null) {
         viewModelScope.launch {
             busy = tr(R.string.exporting_library)
+            var begun = false
             runCatching {
                 withContext(Dispatchers.IO) {
-                    archive.export(uri, password) { done, total -> viewModelScope.launch { busy = tr(R.string.exporting_library_x_of_x, done, total) } }
+                    archive.export(uri, password, onBegun = { begun = true }) { done, total -> viewModelScope.launch { busy = tr(R.string.exporting_library_x_of_x, done, total) } }
                 }
             }.onSuccess { damaged -> message = if (damaged == 0) tr(R.string.library_exported) else tr(R.string.library_exported_damaged, damaged) }
                 .onFailure {
-                    // Nothing half-written stays behind.
-                    withContext(Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(getApplication<Application>().contentResolver, uri) } }
+                    // Nothing half-written stays behind; what was there before writing began does.
+                    if (begun) withContext(Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(getApplication<Application>().contentResolver, uri) } }
+                    else dropDocument(uri)
                     message = tr(R.string.library_export_failed_x, it.message)
                 }
             password?.fill('\u0000')
