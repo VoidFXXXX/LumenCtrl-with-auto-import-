@@ -203,7 +203,7 @@ fun ImageArea(vm: LumenViewModel, st: EditorState, modifier: Modifier) {
 
     // HDR view: show a rendered Ultra HDR image in an HDR-mode window (Android 14+).
     val hdrViewOn = st.hdrView && params[Param.HDR_ON] >= 0.5f && com.vknxworks.lumenctrl.render.Hdr.supported
-    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    val activity = androidx.activity.compose.LocalActivity.current
     DisposableEffect(hdrViewOn) {
         activity?.window?.colorMode = if (hdrViewOn)
             android.content.pm.ActivityInfo.COLOR_MODE_HDR else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT

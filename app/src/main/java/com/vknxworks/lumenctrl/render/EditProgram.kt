@@ -107,6 +107,7 @@ class EditProgram {
     }
 
     /** Uploads [lut] as RGBA16F (half floats keep smooth gradients; ES 3.0 filters them linearly). */
+    @android.annotation.SuppressLint("HalfFloat") // the shorts are half floats on purpose
     private fun uploadLut3d(lut: com.vknxworks.lumenctrl.model.CubeLut) {
         if (lutTex3d == 0) lutTex3d = new3dTexture()
         val n = lut.size
