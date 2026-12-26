@@ -52,7 +52,7 @@ import com.vknxworks.lumenctrl.ui.ctrl.Ctrl
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlChip
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlIconButton
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlRow
-import com.vknxworks.lumenctrl.ui.ctrl.CtrlToggle
+import com.vknxworks.lumenctrl.ui.ctrl.CtrlSwitchRow
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlType
 import com.vknxworks.lumenctrl.ui.ctrl.MonoLabel
 
@@ -84,9 +84,7 @@ fun SettingsScreen(vm: LumenViewModel) {
             // The shared Ctrl series app lock: an app PIN, optionally the fingerprint.
             val vault = vm.vault
             val lockOn = vault.enabled
-            CtrlRow(tr(R.string.app_lock), tr(R.string.app_lock_pin_subtitle)) {
-                CtrlToggle(lockOn, { on -> AppLock.request = if (on) PinRequest.ENABLE else PinRequest.DISABLE }, tr(R.string.app_lock))
-            }
+            CtrlSwitchRow(tr(R.string.app_lock), tr(R.string.app_lock_pin_subtitle), lockOn) { on -> AppLock.request = if (on) PinRequest.ENABLE else PinRequest.DISABLE }
             if (lockOn) {
                 Divider()
                 CtrlRow(
@@ -94,14 +92,11 @@ fun SettingsScreen(vm: LumenViewModel) {
                     Modifier.clickable(role = Role.Button) { AppLock.request = PinRequest.CHANGE },
                 )
                 Divider()
-                CtrlRow(
+                CtrlSwitchRow(
                     tr(R.string.lock_fingerprint),
                     if (bioAvailable || vault.biometricEnabled) tr(R.string.lock_fingerprint_subtitle) else tr(R.string.lock_fingerprint_unavailable),
-                ) {
-                    CtrlToggle(vault.biometricEnabled, { on ->
-                        if (!on) vault.disableBiometric() else if (bioAvailable) AppLock.request = PinRequest.FINGERPRINT
-                    }, tr(R.string.lock_fingerprint))
-                }
+                    vault.biometricEnabled,
+                ) { on -> if (!on) vault.disableBiometric() else if (bioAvailable) AppLock.request = PinRequest.FINGERPRINT }
                 Divider()
                 Box {
                     CtrlRow(tr(R.string.lock_again), tr(s.lockTimeout.label), Modifier.clickable(role = Role.Button) { timeoutMenu = true })
@@ -113,17 +108,11 @@ fun SettingsScreen(vm: LumenViewModel) {
                 }
             }
             Divider()
-            CtrlRow(tr(R.string.hide_in_screenshots), tr(R.string.blocks_screenshots_and_screen_recording)) {
-                CtrlToggle(s.hideInScreenshots, s::updateHideInScreenshots, tr(R.string.hide_in_screenshots))
-            }
+            CtrlSwitchRow(tr(R.string.hide_in_screenshots), tr(R.string.blocks_screenshots_and_screen_recording), s.hideInScreenshots, s::updateHideInScreenshots)
             Divider()
-            CtrlRow(tr(R.string.hide_in_recent_apps), tr(R.string.blanks_the_app_switcher_preview)) {
-                CtrlToggle(s.hideInRecents, s::updateHideInRecents, tr(R.string.hide_in_recent_apps))
-            }
+            CtrlSwitchRow(tr(R.string.hide_in_recent_apps), tr(R.string.blanks_the_app_switcher_preview), s.hideInRecents, s::updateHideInRecents)
             Divider()
-            CtrlRow(tr(R.string.pulse_wallpaper), tr(R.string.pulse_wallpaper_subtitle)) {
-                CtrlToggle(PulseAccent.enabled, { PulseAccent.set(it) }, tr(R.string.pulse_wallpaper))
-            }
+            CtrlSwitchRow(tr(R.string.pulse_wallpaper), tr(R.string.pulse_wallpaper_subtitle), PulseAccent.enabled) { PulseAccent.set(it) }
         }
 
         Section(tr(R.string.look)) {

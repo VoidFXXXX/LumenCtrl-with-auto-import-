@@ -24,6 +24,7 @@ Checked before this release was published, with test builds shrunk like the rele
 - The PIN keys no longer move when a longer message comes or goes.
 - The message when "Forgot PIN?" couldn't delete everything is short enough to be read whole.
 - After a wrong PIN, some of the keys you had pressed lost their background.
+- **A row with a switch reacts to a tap anywhere on it,** in Settings, when exporting and for the sound of a video. Before, only the switch itself did. Its text also keeps some distance from the switch, and a screen reader finds one switch per row.
 
 ## v0.13.5 (2026-12-25)
 

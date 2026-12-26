@@ -23,10 +23,9 @@ import com.vknxworks.lumenctrl.render.MetadataMode
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlButton
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlButtonStyle
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlChip
-import com.vknxworks.lumenctrl.ui.ctrl.CtrlRow
+import com.vknxworks.lumenctrl.ui.ctrl.CtrlSwitchRow
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlSheet
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlTextField
-import com.vknxworks.lumenctrl.ui.ctrl.CtrlToggle
 import com.vknxworks.lumenctrl.ui.ctrl.LabeledSlider
 import com.vknxworks.lumenctrl.ui.ctrl.MonoLabel
 
@@ -67,17 +66,11 @@ fun ExportSheet(initial: ExportOptions, count: Int, onDismiss: () -> Unit, onExp
                 items(MetadataMode.entries) { m -> CtrlChip(m.label, o.metadata == m, onClick = { o = o.copy(metadata = m) }) }
             }
         }
-        CtrlRow(tr(R.string.watermark), tr(R.string.text_in_the_bottom_right_corner)) {
-            CtrlToggle(watermarkOn, { watermarkOn = it }, tr(R.string.watermark))
-        }
+        CtrlSwitchRow(tr(R.string.watermark), tr(R.string.text_in_the_bottom_right_corner), watermarkOn) { watermarkOn = it }
         if (watermarkOn) CtrlTextField(watermark, { watermark = it.take(60) }, tr(R.string.your_name), Modifier.fillMaxWidth())
-        if (!o.format.heif) CtrlRow(tr(R.string.embed_edit_record), tr(R.string.stores_the_edit_settings_in_the)) {
-            CtrlToggle(o.embedEditRecord, { o = o.copy(embedEditRecord = it) }, tr(R.string.embed_edit_record))
-        }
+        if (!o.format.heif) CtrlSwitchRow(tr(R.string.embed_edit_record), tr(R.string.stores_the_edit_settings_in_the), o.embedEditRecord) { o = o.copy(embedEditRecord = it) }
         if (com.vknxworks.lumenctrl.render.Hdr.supported && o.format == ExportFormat.JPEG) {
-            CtrlRow(tr(R.string.ultra_hdr), tr(R.string.adds_a_gain_map_for_hdr)) {
-                CtrlToggle(o.hdr, { o = o.copy(hdr = it) }, tr(R.string.ultra_hdr))
-            }
+            CtrlSwitchRow(tr(R.string.ultra_hdr), tr(R.string.adds_a_gain_map_for_hdr), o.hdr) { o = o.copy(hdr = it) }
         }
         val final = o.copy(watermark = watermark.takeIf { watermarkOn && it.isNotBlank() })
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

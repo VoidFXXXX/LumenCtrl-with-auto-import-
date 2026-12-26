@@ -82,9 +82,8 @@ import com.vknxworks.lumenctrl.ui.ctrl.CtrlButtonStyle
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlChip
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlIconButton
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlNavPill
-import com.vknxworks.lumenctrl.ui.ctrl.CtrlRow
+import com.vknxworks.lumenctrl.ui.ctrl.CtrlSwitchRow
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlSheet
-import com.vknxworks.lumenctrl.ui.ctrl.CtrlToggle
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlType
 import com.vknxworks.lumenctrl.ui.ctrl.MonoLabel
 import com.vknxworks.lumenctrl.ui.ctrl.NavItem
@@ -233,8 +232,8 @@ private fun VideoPanel(vm: LumenViewModel, hasAudio: Boolean, duration: Long) {
             CtrlButton(tr(R.string.reset_trim), onClick = { vm.edit(tr(R.string.reset_trim)) { it.copy(video = it.video.copy(trimStartMs = 0, trimEndMs = -1)) } }, style = CtrlButtonStyle.Ghost)
         }
         if (hasAudio) {
-            CtrlRow(tr(R.string.sound), if (v.mute) tr(R.string.muted_in_preview_and_export) else tr(R.string.original_audio)) {
-                CtrlToggle(!v.mute, { on -> vm.edit(if (on) tr(R.string.unmute) else tr(R.string.mute)) { it.copy(video = it.video.copy(mute = !on)) } }, tr(R.string.sound))
+            CtrlSwitchRow(tr(R.string.sound), if (v.mute) tr(R.string.muted_in_preview_and_export) else tr(R.string.original_audio), !v.mute) { on ->
+                vm.edit(if (on) tr(R.string.unmute) else tr(R.string.mute)) { it.copy(video = it.video.copy(mute = !on)) }
             }
         } else MonoLabel(tr(R.string.no_audio_track))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

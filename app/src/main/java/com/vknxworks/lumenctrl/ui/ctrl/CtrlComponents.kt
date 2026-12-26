@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarData
@@ -39,6 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -314,12 +317,23 @@ fun CtrlToggle(checked: Boolean, onChange: (Boolean) -> Unit, contentDescription
 @Composable
 fun CtrlRow(title: String, subtitle: String? = null, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
     val c = Ctrl.colors
-    Row(modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             Text(title, style = CtrlType.body, color = c.text)
             if (subtitle != null) Text(subtitle, style = CtrlType.value.copy(fontFamily = SystemSans), color = c.muted)
         }
         trailing()
+    }
+}
+
+/** A row with a switch: a tap anywhere on it counts, and a screen reader finds one switch. */
+@Composable
+fun CtrlSwitchRow(title: String, subtitle: String? = null, checked: Boolean, onChange: (Boolean) -> Unit) {
+    CtrlRow(title, subtitle, Modifier.toggleable(checked, role = Role.Switch, onValueChange = onChange)) {
+        CtrlToggle(checked, onChange, title, Modifier.clearAndSetSemantics {})
     }
 }
 
