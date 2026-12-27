@@ -516,7 +516,7 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    app.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
+                    com.vknxworks.lumenctrl.data.ChosenFile.write(app.contentResolver, uri) { it.write(json.toByteArray()) }
                 }
             }.onSuccess { message = tr(R.string.settings_exported) }
                 .onFailure { message = tr(R.string.settings_export_failed_x, it.message) }
