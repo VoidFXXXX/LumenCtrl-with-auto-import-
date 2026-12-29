@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -47,6 +50,9 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 
 // Ctrl Tonal: no sharp edges. Buttons and nav items are pills, cards 28dp, menus 22dp.
 val SquircleSm = RoundedCornerShape(percent = 50)   // buttons
@@ -367,7 +373,7 @@ fun CtrlTextField(
 /** Bottom sheet in series colors. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun CtrlSheet(title: String, onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+fun CtrlSheet(title: String, onDismiss: () -> Unit, scrolls: Boolean = false, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val c = Ctrl.colors
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -377,11 +383,25 @@ fun CtrlSheet(title: String, onDismiss: () -> Unit, content: @Composable android
         dragHandle = { Box(Modifier.padding(top = 10.dp).size(40.dp, 4.dp).background(c.borderStrong, RoundedCornerShape(2.dp))) },
     ) {
         androidx.compose.foundation.layout.Column(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            // With large text, or the phone on its side, the last buttons can be below the screen. Not for a sheet with its own list.
+            Modifier.fillMaxWidth().then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            SheetBars()
             MonoLabel(title, Modifier.padding(top = 8.dp))
             content()
+        }
+    }
+}
+
+/** A sheet is a window of its own, and Material sets the colour of its status bar letters only once: they follow a change between light and dark here. */
+@Composable
+private fun SheetBars() {
+    val view = LocalView.current
+    val dark = LocalCtrl.current.isDark
+    SideEffect {
+        (view.parent as? DialogWindowProvider)?.window?.let { w ->
+            WindowCompat.getInsetsController(w, view).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
         }
     }
 }

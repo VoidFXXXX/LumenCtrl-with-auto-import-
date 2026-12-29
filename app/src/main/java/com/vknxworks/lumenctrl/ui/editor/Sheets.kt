@@ -91,7 +91,7 @@ fun HistorySheet(vm: LumenViewModel, onDismiss: () -> Unit) {
 fun InfoSheet(vm: LumenViewModel, onDismiss: () -> Unit) {
     val c = Ctrl.colors
     val m = vm.openPhoto?.meta ?: return
-    CtrlSheet(tr(R.string.info), onDismiss) {
+    CtrlSheet(tr(R.string.info), onDismiss, scrolls = true) {
         Text(m.name, style = CtrlType.title, color = c.text)
         Surface(shape = CardShape, color = c.surface) {
             Column(Modifier.padding(vertical = 6.dp)) {

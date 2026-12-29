@@ -401,7 +401,7 @@ private fun VideoCanvas(vm: LumenViewModel, st: EditorState, cropping: Boolean, 
 fun VideoExportSheet(title: String = tr(R.string.export_video), onDismiss: () -> Unit, onExport: (maxEdge: Int, share: Boolean) -> Unit) {
     val c = Ctrl.colors
     var edge by remember { mutableStateOf(1920) }
-    CtrlSheet(title, onDismiss) {
+    CtrlSheet(title, onDismiss, scrolls = true) {
         MonoLabel(tr(R.string.resolution))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("720p" to 1280, "1080p" to 1920, "4K" to 3840).forEach { (l, e) -> CtrlChip(l, edge == e, onClick = { edge = e }) }

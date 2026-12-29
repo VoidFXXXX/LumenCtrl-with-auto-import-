@@ -43,7 +43,7 @@ fun ExportSheet(initial: ExportOptions, count: Int, onDismiss: () -> Unit, onExp
     if (!avifOk && o.format == ExportFormat.AVIF) o = o.copy(format = ExportFormat.JPEG)
     val formats = ExportFormat.entries.filter { it != ExportFormat.AVIF || avifOk }
 
-    CtrlSheet(if (count == 1) tr(R.string.export) else tr(R.string.export_x_photos, count), onDismiss) {
+    CtrlSheet(if (count == 1) tr(R.string.export) else tr(R.string.export_x_photos, count), onDismiss, scrolls = true) {
         MonoLabel(tr(R.string.format))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(formats) { f -> CtrlChip(f.label, o.format == f, onClick = { o = o.copy(format = f) }) }
