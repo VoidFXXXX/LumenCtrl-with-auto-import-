@@ -11,6 +11,8 @@ CHECKED_LINE
 ### Fixed
 - **When the phone changes between light and dark, the page you are on stays as it is.** Before, the editor went back to its first tool, and text you were typing was gone.
 - With large text, the words of a question can be scrolled. Before, their end was cut off. With the phone on its side the question is also wider. Buttons that don't fit beside each other go under each other, and a button with a long label shows all of it.
+- When Android ended the app while its file page was open, the exported settings file or library file stayed empty. Now it is written. A library file with a password can't be, because the password isn't kept: the empty file is deleted and a message says so.
+- With large text or the phone on its side, "Export", "Export video" and "Info" can be scrolled to their last button or line.
 - When a settings file couldn't be written to its end, the new file is deleted instead of left behind half.
 
 ## v0.13.6 (2026-12-26)

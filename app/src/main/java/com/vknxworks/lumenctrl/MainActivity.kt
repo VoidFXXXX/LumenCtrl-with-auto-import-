@@ -36,6 +36,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -213,6 +218,12 @@ private fun LumenApp(vm: LumenViewModel) {
     val c = Ctrl.colors
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
+    // Android can end the app behind its file page. The chosen file only reaches the page that asked for it, so Settings opens again.
+    var inSettings by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (inSettings && vm.screen == Screen.LIBRARY) vm.screen = Screen.SETTINGS
+        snapshotFlow { vm.screen == Screen.SETTINGS }.collect { inSettings = it }
+    }
     LaunchedEffect(vm.message) {
         vm.message?.let { snackbar.showSnackbar(it); vm.consumeMessage() }
     }
