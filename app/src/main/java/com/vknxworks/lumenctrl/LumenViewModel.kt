@@ -214,14 +214,19 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
 
     /** Imports shared images, or keeps them until the app lock is unlocked. */
     fun importWhenUnlocked(uris: List<Uri>) {
+        broughtIn = true
         if (lockShowing) pendingShare = pendingShare + uris else this.import(uris)
     }
+
+    /** Another app sent something since the start: that is what the user came for, not the page that was open before. */
+    var broughtIn = false; private set
 
     /** A photo or video another app asked LumenCtrl to edit while the app lock was showing. */
     private var pendingEdit: Uri? = null
 
     /** "Edit in LumenCtrl": imports the item and opens it in the editor, after unlocking when the app lock shows. */
     fun editWhenUnlocked(uri: Uri) {
+        broughtIn = true
         if (lockShowing) pendingEdit = uri else importAndOpen(uri)
     }
 

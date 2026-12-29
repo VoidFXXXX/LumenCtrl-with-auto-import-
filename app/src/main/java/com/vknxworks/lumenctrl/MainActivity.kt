@@ -221,7 +221,7 @@ private fun LumenApp(vm: LumenViewModel) {
     // Android can end the app behind its file page. The chosen file only reaches the page that asked for it, so Settings opens again.
     var inSettings by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (inSettings && vm.screen == Screen.LIBRARY) vm.screen = Screen.SETTINGS
+        if (inSettings && !vm.broughtIn && vm.screen == Screen.LIBRARY) vm.screen = Screen.SETTINGS
         snapshotFlow { vm.screen == Screen.SETTINGS }.collect { inSettings = it }
     }
     LaunchedEffect(vm.message) {
