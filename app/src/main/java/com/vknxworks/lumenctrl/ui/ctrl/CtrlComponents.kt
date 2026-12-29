@@ -113,10 +113,11 @@ fun CtrlButton(
         onClick = onClick, shape = SquircleSm,
         color = if (accent) c.accent else if (style == CtrlButtonStyle.Ghost) Color.Transparent else PulseColors.Tile,
         border = null,
-        modifier = modifier.height(44.dp),
+        // Grows with a label of two lines.
+        modifier = modifier.heightIn(min = 44.dp),
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {

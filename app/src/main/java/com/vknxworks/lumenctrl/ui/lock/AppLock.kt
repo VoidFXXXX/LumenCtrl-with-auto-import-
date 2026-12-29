@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.vknxworks.lumenctrl.ui.ctrl.CtrlAlertDialog
 import com.vknxworks.lumenctrl.R
 import com.vknxworks.lumenctrl.data.lock.LockVault
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlButton
@@ -88,7 +89,6 @@ import com.vknxworks.lumenctrl.ui.ctrl.CtrlButtonStyle
 import com.vknxworks.lumenctrl.ui.ctrl.MonoLabel
 import com.vknxworks.lumenctrl.ui.ctrl.Ctrl
 import com.vknxworks.lumenctrl.ui.ctrl.SystemSans
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -668,7 +668,7 @@ private fun PinLockScreen() {
         },
     )
     if (resetting) {
-        LockAlertDialog(
+        CtrlAlertDialog(
             onDismissRequest = { resetting = false },
             title = { Text(stringResource(R.string.lock_reset_keep)) },
             text = { Text(stringResource(R.string.lock_reset_keep_body)) },
@@ -686,10 +686,12 @@ private fun PinLockScreen() {
             },
             dismissButton = { TextButton(onClick = { resetting = false }) { Text(stringResource(R.string.cancel), color = Ctrl.colors.text) } },
             guard = true,
+            shape = RoundedCornerShape(22.dp),
+            scrolls = true,
         )
     }
     if (forgetting) {
-        LockAlertDialog(
+        CtrlAlertDialog(
             onDismissRequest = { forgetting = false },
             title = { Text(stringResource(R.string.lock_forgot_title)) },
             text = { Text(stringResource(R.string.lock_forgot_body)) },
@@ -710,6 +712,8 @@ private fun PinLockScreen() {
             },
             dismissButton = { TextButton(onClick = { forgetting = false }) { Text(stringResource(R.string.cancel), color = Ctrl.colors.text) } },
             guard = true,
+            shape = RoundedCornerShape(22.dp),
+            scrolls = true,
         )
     }
 }
@@ -1105,30 +1109,3 @@ private val LockError = Color(0xFFE5484D)
 
 /** Digits on the keypad. */
 private val KeyText = TextStyle(fontFamily = SystemSans, fontSize = 26.sp, fontWeight = FontWeight.W500)
-
-/** A confirmation over the lock screen, with other apps' overlays hidden while it shows. */
-@Composable
-private fun LockAlertDialog(
-    onDismissRequest: () -> Unit,
-    confirmButton: @Composable () -> Unit,
-    dismissButton: (@Composable () -> Unit)? = null,
-    title: (@Composable () -> Unit)? = null,
-    text: (@Composable () -> Unit)? = null,
-    guard: Boolean = false,
-) {
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = {
-            GuardWindow(guard)
-            confirmButton()
-        },
-        dismissButton = dismissButton,
-        title = title,
-        text = text,
-        shape = RoundedCornerShape(22.dp),
-        containerColor = Ctrl.colors.surface,
-        titleContentColor = Ctrl.colors.text,
-        textContentColor = Ctrl.colors.muted,
-        tonalElevation = 0.dp,
-    )
-}

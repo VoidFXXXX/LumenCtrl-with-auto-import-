@@ -2,6 +2,7 @@ package com.vknxworks.lumenctrl.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.style.TextOverflow
+import com.vknxworks.lumenctrl.ui.ctrl.CtrlAlertDialog
 import com.vknxworks.lumenctrl.ui.ctrl.islandSource
 import com.vknxworks.lumenctrl.ui.ctrl.islandBar
 
@@ -61,7 +62,6 @@ import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Usb
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -406,8 +406,8 @@ private fun Thumbnail(photo: Catalog.Photo, version: Int, selected: Boolean, mod
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val c = Ctrl.colors
-    AlertDialog(
-        onDismissRequest = onDismiss, containerColor = c.surface, shape = CardShape,
+    CtrlAlertDialog(
+        onDismissRequest = onDismiss, scrolls = true,
         title = { Text(title, style = CtrlType.title, color = c.text) },
         text = { Text(text, color = c.muted) },
         confirmButton = { CtrlButton(confirm, onClick = { onConfirm(); onDismiss() }, style = CtrlButtonStyle.Accent) },
@@ -420,8 +420,8 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () ->
 fun UnreadableDialog(what: String, onRetry: () -> Unit, onStartOver: () -> Unit, onDismiss: () -> Unit) {
     val c = Ctrl.colors
     var sure by remember(what) { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss, containerColor = c.surface, shape = CardShape,
+    CtrlAlertDialog(
+        onDismissRequest = onDismiss, scrolls = true,
         title = { Text(tr(if (sure) R.string.start_over_q else R.string.unreadable_title), style = CtrlType.title, color = c.text) },
         text = { Text(tr(if (sure) R.string.start_over_text else R.string.unreadable_text, what), color = c.muted) },
         confirmButton = {
@@ -429,10 +429,8 @@ fun UnreadableDialog(what: String, onRetry: () -> Unit, onStartOver: () -> Unit,
             else CtrlButton(tr(R.string.try_again), onClick = onRetry, style = CtrlButtonStyle.Accent)
         },
         dismissButton = {
-            Row {
-                if (!sure) CtrlButton(tr(R.string.start_over), onClick = { sure = true }, style = CtrlButtonStyle.Ghost)
-                CtrlButton(tr(R.string.cancel), onClick = onDismiss, style = CtrlButtonStyle.Ghost)
-            }
+            if (!sure) CtrlButton(tr(R.string.start_over), onClick = { sure = true }, style = CtrlButtonStyle.Ghost)
+            CtrlButton(tr(R.string.cancel), onClick = onDismiss, style = CtrlButtonStyle.Ghost)
         },
     )
 }
@@ -444,8 +442,8 @@ fun TextDialog(
 ) {
     val c = Ctrl.colors
     var text by remember { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss, containerColor = c.surface, shape = CardShape,
+    CtrlAlertDialog(
+        onDismissRequest = onDismiss, scrolls = true,
         title = { Text(title, style = CtrlType.title, color = c.text) },
         text = { CtrlTextField(text, { text = it.take(maxLength) }, placeholder, Modifier.fillMaxWidth()) },
         confirmButton = { CtrlButton(confirm, onClick = { onConfirm(text); onDismiss() }, style = CtrlButtonStyle.Accent) },

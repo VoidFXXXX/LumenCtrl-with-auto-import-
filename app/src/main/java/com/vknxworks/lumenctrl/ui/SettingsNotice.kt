@@ -3,7 +3,6 @@ package com.vknxworks.lumenctrl.ui
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,12 +11,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.vknxworks.lumenctrl.ui.ctrl.CtrlAlertDialog
 import com.vknxworks.lumenctrl.R
 import com.vknxworks.lumenctrl.tr
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlButton
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlButtonStyle
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlType
-import com.vknxworks.lumenctrl.ui.ctrl.CardShape
 import com.vknxworks.lumenctrl.ui.ctrl.Ctrl
 import kotlinx.coroutines.launch
 
@@ -44,8 +43,8 @@ fun SettingsNotice(onDismiss: () -> Unit, tryAgain: suspend () -> Boolean, start
         }
     }
 
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() }, containerColor = c.surface, shape = CardShape,
+    CtrlAlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(tr(if (sure) R.string.settings_unreadable_sure else R.string.settings_unreadable), style = CtrlType.title, color = c.text) },
         text = {
             val body = tr(if (sure) R.string.settings_unreadable_sure_body else R.string.settings_unreadable_body)

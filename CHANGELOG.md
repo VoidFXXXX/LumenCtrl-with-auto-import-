@@ -4,6 +4,15 @@ What changed in each LumenCtrl release. Every release on the [Releases page](htt
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.13.7 (2026-12-29)
+
+CHECKED_LINE
+
+### Fixed
+- **When the phone changes between light and dark, the page you are on stays as it is.** Before, the editor went back to its first tool, and text you were typing was gone.
+- With large text, the words of a question can be scrolled. Before, their end was cut off. With the phone on its side the question is also wider. Buttons that don't fit beside each other go under each other, and a button with a long label shows all of it.
+- When a settings file couldn't be written to its end, the new file is deleted instead of left behind half.
+
 ## v0.13.6 (2026-12-26)
 
 Checked before this release was published, with test builds shrunk like the released ones and made-up photos, edits, albums and presets, without network permission and without a crash. **On a Samsung Galaxy S9:** updating from 0.13.5 with the app lock on, where photos, edits, albums and presets stayed; a wrong PIN, after which every key looked as before; turning the lock off and on again with a restart after each, also with Cancel and Back tapped while it was being saved; typing four digits, turning the phone and finishing the PIN, in Dutch and German with large text; damaged settings, which were said and kept, with cautious values meanwhile, the own ones back once the file was whole again, and "Start over"; a damaged lock file, where the PIN still worked; exporting the library into a new file, and into the same file after Android had ended LumenCtrl behind the file page, where nothing was exported and the earlier file stayed as it was; and "Forgot PIN?" while a photo was being imported, after which nothing was left and a new photo was kept after a restart. Every switch in Settings, with a stand-in for the finger, and those of the export sheet and a video's sound changed exactly once with a tap on the text and with one on the switch, and Settings were looked at in both themes with large and the largest text. It opened in 0.32 seconds instead of 0.48 (average of three starts). **On an Android emulator:** the turned PIN page, the fingerprint, which now asks for the PIN first, the first page in Dutch and German, the lock page in French, and the settings with large text and in the light theme. **Only in automatic tests:** a full storage, a lock that can't be turned off or reset because nothing can be saved, both lock files damaged, and what an export says about edits that can't be read. **Not tried:** taking a photo, importing from a camera, playing or exporting a video, and a real fingerprint.

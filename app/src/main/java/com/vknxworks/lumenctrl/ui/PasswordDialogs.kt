@@ -7,13 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,10 +30,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
+import com.vknxworks.lumenctrl.ui.ctrl.CtrlAlertDialog
 import com.vknxworks.lumenctrl.R
 import com.vknxworks.lumenctrl.data.ProtectedFile
 import com.vknxworks.lumenctrl.tr
-import com.vknxworks.lumenctrl.ui.ctrl.CardShape
 import com.vknxworks.lumenctrl.ui.ctrl.Ctrl
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlButton
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlButtonStyle
@@ -101,11 +98,11 @@ fun NewPasswordDialog(
         tried = true
         if (problem == null) onPassword(first.toCharArray())
     }
-    AlertDialog(
-        onDismissRequest = onDismiss, containerColor = c.surface, shape = CardShape,
+    CtrlAlertDialog(
+        onDismissRequest = onDismiss, scrolls = true,
         title = { Text(title, style = CtrlType.title, color = c.text) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SecretDialogWindow()
                 Text(body, color = c.muted)
                 PasswordField(first, { first = it }, tr(R.string.protect_password), last = false)
@@ -140,11 +137,11 @@ fun EnterPasswordDialog(
     fun submit() {
         if (!busy && text.isNotEmpty()) onPassword(text.toCharArray())
     }
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() }, containerColor = c.surface, shape = CardShape,
+    CtrlAlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() }, scrolls = true,
         title = { Text(title, style = CtrlType.title, color = c.text) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SecretDialogWindow()
                 Text(body, color = c.muted)
                 PasswordField(text, { text = it }, tr(R.string.protect_password), last = true, onDone = ::submit)
