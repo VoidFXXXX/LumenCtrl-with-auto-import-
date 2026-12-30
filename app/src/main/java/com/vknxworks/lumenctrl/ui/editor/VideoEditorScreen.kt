@@ -1,5 +1,6 @@
 package com.vknxworks.lumenctrl.ui.editor
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.horizontalScroll
 import com.vknxworks.lumenctrl.ui.ctrl.pulseBackground
 import com.vknxworks.lumenctrl.R
@@ -255,7 +256,7 @@ private fun VideoPanel(vm: LumenViewModel, hasAudio: Boolean, duration: Long) {
                 onDone = vm::commit,
                 onReset = { vm.edit(tr(R.string.music_volume)) { it.copy(video = it.video.copy(musicVolume = 0.8f)) } },
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CtrlButton(tr(R.string.change_music), onClick = { musicPicker.launch(arrayOf("audio/*")) }, icon = Icons.Outlined.MusicNote)
                 CtrlButton(tr(R.string.remove_music), onClick = vm::removeMusic, style = CtrlButtonStyle.Ghost)
             }
@@ -403,7 +404,7 @@ fun VideoExportSheet(title: String = tr(R.string.export_video), onDismiss: () ->
     var edge by remember { mutableStateOf(1920) }
     CtrlSheet(title, onDismiss, scrolls = true) {
         MonoLabel(tr(R.string.resolution))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("720p" to 1280, "1080p" to 1920, "4K" to 3840).forEach { (l, e) -> CtrlChip(l, edge == e, onClick = { edge = e }) }
         }
         Text(tr(R.string.h_264_mp4_30_fps_edits), style = CtrlType.value.copy(fontFamily = com.vknxworks.lumenctrl.ui.ctrl.SystemSans), color = c.muted)
