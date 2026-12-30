@@ -96,6 +96,8 @@ jobs:
         run: bash .github/scripts/check-logging.sh
 
       - name: Build release APK (unsigned)
+        env:
+          UNSIGNED_RELEASE: "true"
         run: |
           chmod +x gradlew
           set -o pipefail
