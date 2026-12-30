@@ -1,0 +1,1652 @@
+diff --git a/app/src/main/java/com/vknxworks/lumenctrl/LumenViewModel.kt b/app/src/main/java/com/vknxworks/lumenctrl/LumenViewModel.kt
+index b109ecc..10f4868 100644
+--- a/app/src/main/java/com/vknxworks/lumenctrl/LumenViewModel.kt
++++ b/app/src/main/java/com/vknxworks/lumenctrl/LumenViewModel.kt
+@@ -681,12 +681,46 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
+ 
+     fun openCameraImport() { screen = Screen.CAMERA; refreshCameras() }
+ 
++    private var tetherJob: kotlinx.coroutines.Job? = null
++
++    /** Shoot and edit: every new JPEG from the camera is imported and opened in the editor. */
++    fun startTether(d: UsbDevice? = cam.cameras().firstOrNull { it.vendorId == 0x04A9 }) {
++        if (d == null || tetherJob?.isActive == true) return
++        cam.close(); camConnected = null
++        val app = getApplication<Application>()
++        tetherJob = viewModelScope.launch {
++            try {
++                if (!cam.requestPermission(d)) return@launch
++                val usb = app.getSystemService(android.content.Context.USB_SERVICE) as android.hardware.usb.UsbManager
++                com.vknxworks.lumenctrl.tether.tether(
++                    usb, d, File(app.cacheDir, "usb"),
++                    onReady = { message = "Camera ready. Take a photo." },
++                ) { file, name ->
++                    val id = catalog.importFile(file, name, System.currentTimeMillis())
++                    val photo = id?.let { withContext(Dispatchers.IO) { catalog.photo(it) } }
++                    refresh()
++                    if (photo != null && !lockShowing) {
++                        if (openPhoto != null) close()
++                        open(photo)
++                    }
++                }
++            } catch (e: kotlinx.coroutines.CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                message = "Camera disconnected: ${e.message}"
++            }
++        }
++    }
++
++    fun stopTether() { tetherJob?.cancel(); tetherJob = null }
++
+     fun refreshCameras() {
+         camDevices = cam.cameras()
+         if (camDevices.isEmpty()) { cam.close(); camConnected = null; camPhotos = emptyList(); camThumbs = emptyMap() }
+     }
+ 
+     fun connectCamera(d: UsbDevice) {
++        stopTether()
+         viewModelScope.launch {
+             camStatus = tr(R.string.waiting_for_usb_permission)
+             if (!cam.requestPermission(d)) { camStatus = tr(R.string.usb_access_was_declined); return@launch }
+diff --git a/app/src/main/java/com/vknxworks/lumenctrl/MainActivity.kt b/app/src/main/java/com/vknxworks/lumenctrl/MainActivity.kt
+index e6f3752..ac6a14b 100644
+--- a/app/src/main/java/com/vknxworks/lumenctrl/MainActivity.kt
++++ b/app/src/main/java/com/vknxworks/lumenctrl/MainActivity.kt
+@@ -164,7 +164,7 @@ class MainActivity : ComponentActivity() {
+         intent ?: return
+         // A camera was plugged in and the user chose LumenCtrl: go straight to camera import.
+         if (intent.action == android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+-            if (vm.screen != Screen.EDITOR) vm.openCameraImport()
++            vm.startTether()
+             return
+         }
+         // "Edit in LumenCtrl" from a gallery app: copy it into the library and open it in the editor.
+diff --git a/app/src/main/java/com/vknxworks/lumenctrl/tether/Tether.kt b/app/src/main/java/com/vknxworks/lumenctrl/tether/Tether.kt
+new file mode 100644
+index 0000000..0cb6e89
+--- /dev/null
++++ b/app/src/main/java/com/vknxworks/lumenctrl/tether/Tether.kt
+@@ -0,0 +1,45 @@
++package com.vknxworks.lumenctrl.tether
++
++import android.hardware.usb.UsbDevice
++import android.hardware.usb.UsbManager
++import com.vknxworks.lumenctrl.tether.ptp.*
++import com.vknxworks.lumenctrl.tether.usb.AndroidUsbPipe
++import kotlinx.coroutines.*
++import java.io.File
++
++/** Stays connected to a Canon camera and hands over every new JPEG. */
++suspend fun tether(usb: UsbManager, device: UsbDevice, dir: File, onReady: () -> Unit, onPhoto: suspend (File, String) -> Unit) =
++    withContext(Dispatchers.IO) {
++        val c = PtpUsbClient(AndroidUsbPipe.open(usb, device), device.productName.orEmpty())
++        try {
++            c.start()
++            val open = c.openSession(1)
++            check(open.code == Rc.OK || open.code == Rc.SESSION_ALREADY_OPEN) { "Camera refused the session" }
++            val info = DeviceInfo.parse(checkNotNull(c.transact(Op.GET_DEVICE_INFO).data))
++            check(info.supports(Op.EOS_GET_EVENT)) { "This camera can't report new photos" }
++            c.ok(Op.EOS_SET_REMOTE_MODE, intArrayOf(1))
++            c.ok(Op.EOS_SET_EVENT_MODE, intArrayOf(1))
++            c.transact(Op.EOS_GET_EVENT) // what happened before now is ignored
++            withContext(Dispatchers.Main) { onReady() }
++            while (isActive && c.isOpen) {
++                val data = c.transact(Op.EOS_GET_EVENT).data
++                val added = if (data == null) emptyList() else CanonEventParser.parse(data).addedObjects
++                for (handle in added) {
++                    val photo = c.objectInfo(handle)
++                    val ext = photo.fileName.substringAfterLast('.').lowercase()
++                    if (photo.isFolder || (ext != "jpg" && ext != "jpeg")) continue
++                    dir.mkdirs()
++                    val file = File(dir, "tether-${System.nanoTime()}.jpg")
++                    val result = file.outputStream().use { out ->
++                        c.transactTo(0x1009, intArrayOf(handle), null, { b, off, len -> out.write(b, off, len) }, null)
++                    }
++                    if (result.code == Rc.OK && file.length() == photo.size) {
++                        withContext(Dispatchers.Main) { onPhoto(file, photo.fileName) }
++                    } else file.delete()
++                }
++                delay(300)
++            }
++        } finally {
++            c.close()
++        }
++    }
+diff --git a/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/Datasets.kt b/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/Datasets.kt
+new file mode 100644
+index 0000000..49e3421
+--- /dev/null
++++ b/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/Datasets.kt
+@@ -0,0 +1,272 @@
++package com.vknxworks.lumenctrl.tether.ptp
++
++import java.nio.BufferUnderflowException
++import java.nio.ByteBuffer
++import java.nio.ByteOrder
++
++/** PTP datasets and Canon EOS data blocks. Pure Kotlin, unit-tested. */
++
++private fun ByteBuffer.u8(): Int = get().toInt() and 0xFF
++private fun ByteBuffer.u16(): Int = short.toInt() and 0xFFFF
++private fun ByteBuffer.u32(): Long = int.toLong() and 0xFFFFFFFFL
++
++/** A PTP string: u8 count of UTF-16LE characters including the terminating 0, then the characters. */
++fun ByteBuffer.ptpString(): String {
++    val n = u8()
++    if (n == 0) return ""
++    val sb = StringBuilder()
++    repeat(n) {
++        val c = short.toInt().toChar()
++        if (c != '\u0000') sb.append(c)
++    }
++    return sb.toString()
++}
++
++object PtpStrings {
++    /** Encodes a PTP string; an empty string is the single byte 0. */
++    fun encode(s: String): ByteArray {
++        if (s.isEmpty()) return byteArrayOf(0)
++        val chars = s.take(254)
++        val b = leBuffer(ByteArray(1 + 2 * (chars.length + 1)))
++        b.put((chars.length + 1).toByte())
++        chars.forEach { b.putShort(it.code.toShort()) }
++        b.putShort(0)
++        return b.array()
++    }
++}
++
++private fun ByteBuffer.u16Array(): IntArray {
++    val n = int
++    if (n < 0 || n > remaining() / 2) throw BufferUnderflowException()
++    return IntArray(n) { u16() }
++}
++
++fun leBuffer(bytes: ByteArray): ByteBuffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
++
++/** Parses a dataset from the camera; one that ends early is a [PtpException], like any other broken answer. */
++private inline fun <T> dataset(name: String, parse: () -> T): T = try {
++    parse()
++} catch (e: BufferUnderflowException) {
++    throw PtpException("The camera sent a broken $name")
++}
++
++data class DeviceInfo(
++    val vendorExtensionId: Long,
++    val vendorExtensionDesc: String,
++    val operations: Set<Int>,
++    val events: Set<Int>,
++    val properties: Set<Int>,
++    val manufacturer: String,
++    val model: String,
++    val deviceVersion: String,
++) {
++    fun supports(op: Int) = op in operations
++
++    companion object {
++        fun parse(bytes: ByteArray): DeviceInfo = dataset("DeviceInfo") {
++            val b = leBuffer(bytes)
++            b.u16() // standard version
++            val vendorId = b.u32()
++            b.u16() // vendor extension version
++            val vendorDesc = b.ptpString()
++            b.u16() // functional mode
++            val ops = b.u16Array().toSet()
++            val events = b.u16Array().toSet()
++            val props = b.u16Array().toSet()
++            b.u16Array() // capture formats
++            b.u16Array() // image formats
++            val manufacturer = b.ptpString()
++            val model = b.ptpString()
++            val version = b.ptpString()
++            // The serial number follows; ShutterCtrl doesn't read or keep it.
++            DeviceInfo(vendorId, vendorDesc, ops, events, props, manufacturer, model, version)
++        }
++    }
++}
++
++data class ObjectInfo(
++    val handle: Int,
++    val storageId: Int,
++    val format: Int,
++    val size: Long,
++    val thumbFormat: Int,
++    val thumbSize: Long,
++    val width: Long,
++    val height: Long,
++    val parent: Int,
++    val fileName: String,
++    val captureDate: String,
++) {
++    val isFolder get() = format == Fmt.ASSOCIATION
++
++    /**
++     * The same file on the card, also after connecting again. [handle] is only a number the camera gives it for now:
++     * another card or camera can use the same one for another photo.
++     */
++    val key get() = "$fileName|$size|$captureDate"
++    val extension get() = fileName.substringAfterLast('.', "").uppercase()
++    val isRaw get() = format == Fmt.CANON_CR2 || format == Fmt.CANON_CR3 || format == Fmt.CANON_CRW || extension in setOf("CR2", "CR3", "CRW")
++    val isJpeg get() = format == Fmt.JPEG || extension in setOf("JPG", "JPEG")
++    val isImage get() = isRaw || isJpeg || extension in setOf("HIF", "HEIF", "HEIC")
++
++    /** MIME type for MediaStore. */
++    val mime: String
++        get() = when (extension) {
++            "JPG", "JPEG" -> "image/jpeg"
++            "CR2" -> "image/x-canon-cr2"
++            "CR3" -> "image/x-canon-cr3"
++            "CRW" -> "image/x-canon-crw"
++            "HIF", "HEIF", "HEIC" -> "image/heif"
++            "MP4" -> "video/mp4"
++            "MOV" -> "video/quicktime"
++            else -> "application/octet-stream"
++        }
++
++    /** [fileName] made safe to save: the camera's name is untrusted, so no folders, control or reserved characters. */
++    val safeFileName: String get() = safeName(fileName, handle)
++
++    companion object {
++        fun safeName(name: String, handle: Int): String {
++            val base = name.substringAfterLast('/').substringAfterLast('\\')
++                .filter { !it.isISOControl() && it !in "\"*:<>?|" }
++                .trim().trimStart('.')
++                .take(200)
++            return base.ifBlank { "ShutterCtrl_%08X".format(handle) }
++        }
++
++        /** ObjectInfo dataset for SendObjectInfo: a plain file (format 0x3000) of [size] bytes named [fileName]. */
++        fun forSend(storageId: Int, size: Long, fileName: String): ByteArray {
++            val name = PtpStrings.encode(fileName)
++            val empty = PtpStrings.encode("")
++            val b = leBuffer(ByteArray(52 + name.size + 3 * empty.size))
++            b.putInt(storageId).putShort(0x3000.toShort()).putShort(0).putInt(size.coerceAtMost(0xFFFFFFFFL).toInt())
++            b.putShort(0).putInt(0).putInt(0).putInt(0) // thumb format, size, width, height
++            b.putInt(0).putInt(0).putInt(0) // image width, height, bit depth
++            b.putInt(0).putShort(0).putInt(0).putInt(0) // parent, association type, association desc, sequence
++            b.put(name).put(empty).put(empty).put(empty) // file name, capture date, modification date, keywords
++            return b.array()
++        }
++
++        fun parse(handle: Int, bytes: ByteArray): ObjectInfo = dataset("ObjectInfo") {
++            val b = leBuffer(bytes)
++            val storage = b.int
++            val format = b.u16()
++            b.u16() // protection
++            val size = b.u32()
++            val thumbFormat = b.u16()
++            val thumbSize = b.u32()
++            b.u32(); b.u32() // thumb width, height
++            val w = b.u32()
++            val h = b.u32()
++            b.u32() // bit depth
++            val parent = b.int
++            b.u16() // association type
++            b.u32() // association desc
++            b.u32() // sequence number
++            val name = b.ptpString()
++            val date = if (b.hasRemaining()) b.ptpString() else ""
++            ObjectInfo(handle, storage, format, size, thumbFormat, thumbSize, w, h, parent, name, date)
++        }
++    }
++}
++
++/** u32 count, then u32 values (GetStorageIDs, GetObjectHandles). */
++fun parseU32Array(bytes: ByteArray): IntArray {
++    if (bytes.size < 4) throw PtpException("Bad array (${bytes.size} bytes)")
++    val b = leBuffer(bytes)
++    val n = b.int
++    if (n < 0 || n > b.remaining() / 4) throw PtpException("Bad array length $n")
++    return IntArray(n) { b.int }
++}
++
++/** What one Canon GetEvent call reported. */
++data class CanonEvents(
++    val props: Map<Int, Long> = emptyMap(),
++    val allowed: Map<Int, List<Long>> = emptyMap(),
++    val addedObjects: List<Int> = emptyList(),
++)
++
++object CanonEventParser {
++    /**
++     * GetEvent data is a run of records: size (u32, including itself), type (u32), body. A record with
++     * size 8 and type 0 ends the list.
++     */
++    fun parse(bytes: ByteArray): CanonEvents {
++        val props = HashMap<Int, Long>()
++        val allowed = HashMap<Int, List<Long>>()
++        val added = ArrayList<Int>()
++        var pos = 0
++        while (pos + 8 <= bytes.size) {
++            val b = leBuffer(bytes).position(pos) as ByteBuffer
++            val size = b.int
++            val type = b.int
++            // size > bytes.size - pos rather than pos + size > bytes.size: a huge size must not wrap around.
++            if (size < 8 || size > bytes.size - pos) break
++            if (size == 8 && type == 0) break
++            val bodyLen = size - 8
++            when (type) {
++                Ev.PROP_VALUE_CHANGED -> if (bodyLen >= 8) {
++                    val prop = b.int
++                    props[prop] = b.u32()
++                }
++                Ev.AVAIL_LIST_CHANGED -> if (bodyLen >= 12) {
++                    val prop = b.int
++                    b.int // data type
++                    val count = b.int
++                    val fit = (bodyLen - 12) / 4
++                    allowed[prop] = List(count.coerceIn(0, fit)) { b.u32() }
++                }
++                Ev.OBJECT_ADDED_EX, Ev.OBJECT_ADDED_EX64 -> if (bodyLen >= 4) added += b.int
++            }
++            pos += size
++        }
++        return CanonEvents(props, allowed, added)
++    }
++}
++
++object ViewFinder {
++    /**
++     * GetViewFinderData returns records of length (u32, including the 8-byte header), type (u32), data.
++     * The live view image is the JPEG record. Falls back to searching for a JPEG start marker.
++     */
++    fun extractJpeg(bytes: ByteArray): ByteArray? {
++        var pos = 0
++        while (pos + 8 <= bytes.size) {
++            val b = leBuffer(bytes).position(pos) as ByteBuffer
++            val len = b.int
++            if (len < 8 || len > bytes.size - pos) break
++            if (len > 10 && bytes[pos + 8] == 0xFF.toByte() && bytes[pos + 9] == 0xD8.toByte()) {
++                return bytes.copyOfRange(pos + 8, pos + len)
++            }
++            pos += len
++        }
++        for (i in 0 until bytes.size - 1) {
++            if (bytes[i] == 0xFF.toByte() && bytes[i + 1] == 0xD8.toByte()) return bytes.copyOfRange(i, bytes.size)
++        }
++        return null
++    }
++}
++
++object CanonData {
++    /** SetDevicePropValueEx data: size (u32, 12), property (u32), value (u32). */
++    fun propValue(prop: Int, value: Long): ByteArray =
++        leBuffer(ByteArray(12)).putInt(12).putInt(prop).putInt(value.toInt()).array()
++
++    /**
++     * One chunk of Canon's firmware transfer (operation 0x911F), as the Canon app builds it: a 32-byte
++     * field with the file name (ASCII, zero-padded), then the chunk of the file.
++     */
++    fun firmwareChunk(fileName: String, chunk: ByteArray, length: Int = chunk.size): ByteArray {
++        val name = fileName.toByteArray(Charsets.US_ASCII)
++        require(name.size < FIRMWARE_NAME_FIELD) { "File name too long" }
++        val out = ByteArray(FIRMWARE_NAME_FIELD + length)
++        System.arraycopy(name, 0, out, 0, name.size)
++        System.arraycopy(chunk, 0, out, FIRMWARE_NAME_FIELD, length)
++        return out
++    }
++
++    const val FIRMWARE_NAME_FIELD = 32
++
++    /** The Canon app's send buffer is 2 MiB; its firmware chunks are that minus the 32-byte name field. */
++    const val FIRMWARE_CHUNK = 0x200000 - FIRMWARE_NAME_FIELD
++}
+diff --git a/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/Ptp.kt b/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/Ptp.kt
+new file mode 100644
+index 0000000..cd72674
+--- /dev/null
++++ b/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/Ptp.kt
+@@ -0,0 +1,159 @@
++package com.vknxworks.lumenctrl.tether.ptp
++
++/**
++ * PTP and Canon EOS codes ShutterCtrl uses.
++ *
++ * "Canon app" means the code was seen in Canon Camera Connect's own PTP layer (libEDSDKCore.so,
++ * CPtpInterface::DS_* functions); "libgphoto2" means it comes from libgphoto2's ptp.h only.
++ * See README "Protocol" for the full list.
++ */
++object Op {
++    // Standard PTP (ISO 15740)
++    const val GET_DEVICE_INFO = 0x1001
++    const val OPEN_SESSION = 0x1002
++    const val CLOSE_SESSION = 0x1003
++    const val GET_STORAGE_IDS = 0x1004
++    const val GET_OBJECT_HANDLES = 0x1007
++    const val GET_OBJECT_INFO = 0x1008
++    const val GET_OBJECT = 0x1009 // also in the Canon app, as the fallback in DS_GetObject
++    const val GET_THUMB = 0x100A
++    const val DELETE_OBJECT = 0x100B
++    const val SEND_OBJECT_INFO = 0x100C
++    const val SEND_OBJECT = 0x100D
++    const val GET_PARTIAL_OBJECT = 0x101B
++
++    // Canon EOS (all seen in the Canon app)
++    const val EOS_GET_PARTIAL_OBJECT = 0x9107
++    const val EOS_SET_DEVICE_PROP_VALUE_EX = 0x9110
++    const val EOS_SET_REMOTE_MODE = 0x9114
++    const val EOS_SET_EVENT_MODE = 0x9115
++    const val EOS_GET_EVENT = 0x9116
++    const val EOS_UPDATE_FIRMWARE = 0x911F
++    const val EOS_REMOTE_RELEASE_ON = 0x9128
++    const val EOS_REMOTE_RELEASE_OFF = 0x9129
++    const val EOS_GET_VIEWFINDER_DATA = 0x9153
++
++    // Canon EOS, libgphoto2 only (PTP_OC_CANON_EOS_DriveLens). Moves the focus a step while live view runs:
++    // parameter 1..3 = near (small, medium, large), 0x8001..0x8003 = far. Offered only when the camera lists it.
++    const val EOS_DRIVE_LENS = 0x9155
++
++    // Canon EOS, libgphoto2 only. Each is used only when the camera lists it among its operations.
++    /** PTP_OC_CANON_EOS_DeleteObject (one parameter, the handle): used when the standard DeleteObject isn't listed. */
++    const val EOS_DELETE_OBJECT = 0x9105
++    /** PTP_OC_CANON_EOS_BulbStart / BulbEnd (no parameters): libgphoto2's "bulb" setting; the camera must be on Bulb. */
++    const val EOS_BULB_START = 0x9125
++    const val EOS_BULB_END = 0x9126
++}
++
++object Rc {
++    const val OK = 0x2001
++    const val GENERAL_ERROR = 0x2002
++    const val SESSION_NOT_OPEN = 0x2003
++    const val INVALID_TRANSACTION_ID = 0x2004
++    const val OPERATION_NOT_SUPPORTED = 0x2005
++    const val DEVICE_BUSY = 0x2019
++    const val SESSION_ALREADY_OPEN = 0x201E
++    /** Canon "not ready yet" (seen in the Canon app's GetViewFinderData loop). */
++    const val CANON_NOT_READY = 0xA102
++
++    fun name(code: Int): String = "0x%04X".format(code)
++
++    /** The code with its PTP standard name where ShutterCtrl knows it, for error reports. */
++    fun describe(code: Int): String {
++        val n = when (code) {
++            OK -> "OK"
++            GENERAL_ERROR -> "GeneralError"
++            SESSION_NOT_OPEN -> "SessionNotOpen"
++            INVALID_TRANSACTION_ID -> "InvalidTransactionID"
++            OPERATION_NOT_SUPPORTED -> "OperationNotSupported"
++            0x2006 -> "ParameterNotSupported"
++            0x200F -> "AccessDenied"
++            DEVICE_BUSY -> "DeviceBusy"
++            0x201D -> "InvalidParameter"
++            SESSION_ALREADY_OPEN -> "SessionAlreadyOpen"
++            0x201F -> "TransactionCancelled"
++            CANON_NOT_READY -> "Canon not ready"
++            else -> null
++        }
++        return if (n == null) name(code) else "${name(code)} $n"
++    }
++}
++
++/** Canon EOS device properties (all seen in the Canon app's CPtpCamera setters). */
++object Prop {
++    const val AV = 0xD101
++    const val TV = 0xD102
++    const val ISO = 0xD103
++    const val EXP_COMP = 0xD104
++    const val BATTERY = 0xD111
++    const val MODEL_ID = 0xD116 // libgphoto2 name; the Canon app uses 0xD116 but its meaning there is not confirmed
++    const val EVF_OUTPUT_DEVICE = 0xD1B0
++    const val EVF_MODE = 0xD1B1
++
++    // libgphoto2 only (ptp.h PTP_DPC_CANON_EOS_*; value tables from its config.c). Shown only when the camera
++    // reports the property and the values it allows.
++    const val DRIVE_MODE = 0xD106
++    /** PTP_DPC_CANON_EOS_FocusMode: the AF mode (One Shot, AI Servo, AI Focus, Manual). */
++    const val AF_MODE = 0xD108
++    const val WHITE_BALANCE = 0xD109
++    const val PICTURE_STYLE = 0xD110
++    /**
++     * PTP_DPC_CANON_EOS_EVFRecordStatus, libgphoto2's "movierecordtarget": 4 (Card) starts recording a movie
++     * while live view runs, 0 (None) stops it.
++     */
++    const val EVF_RECORD_STATUS = 0xD1B8
++}
++
++/** libgphoto2's EVFRecordStatus values. */
++object MovieRecord {
++    const val STOP = 0L
++    const val CARD = 4L
++}
++
++/** Canon EOS event records inside GetEvent data (libgphoto2 names). */
++object Ev {
++    const val OBJECT_ADDED_EX = 0xC181
++    const val PROP_VALUE_CHANGED = 0xC189
++    const val AVAIL_LIST_CHANGED = 0xC18A
++    const val OBJECT_ADDED_EX64 = 0xC1A7
++}
++
++/** Object formats ShutterCtrl cares about. */
++object Fmt {
++    const val ASSOCIATION = 0x3001
++    const val JPEG = 0x3801
++    const val CANON_CRW = 0xB101
++    const val CANON_CR2 = 0xB103
++    const val CANON_CR3 = 0xB108
++}
++
++open class PtpException(message: String, val code: Int = 0) : Exception(message)
++
++/** The USB cable was pulled (or the camera turned off) while connected over USB. */
++class UsbDetachedException : PtpException("The USB cable was disconnected")
++
++/** The camera's USB interface couldn't be opened (no permission, or another app holds it). */
++class UsbOpenException(message: String) : PtpException(message)
++
++/** The steps of connecting, in order, so a failure can say which one went wrong. */
++enum class SetupStep {
++    /** Opening the USB device and claiming its PTP interface (Android's USB host API). */
++    OPEN_USB,
++    /** Get Device Status and reading what an earlier session left on the camera's bulk-in endpoint. */
++    USB_START,
++    /** The PTP/IP handshake (Wi-Fi only). */
++    CONNECT_IP,
++    OPEN_SESSION,
++    GET_DEVICE_INFO,
++    REMOTE_MODE,
++    EVENT_MODE,
++    /** The first Canon GetEvent (0x9116), which also brings the camera's current settings. */
++    FIRST_EVENT_POLL,
++}
++
++/** Connecting failed at [step]; [code] is the camera's PTP response code, or 0 when there was none. */
++class SetupException(val step: SetupStep, message: String, code: Int = 0, cause: Throwable? = null) : PtpException(message, code) {
++    init {
++        if (cause != null) initCause(cause)
++    }
++}
+diff --git a/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/PtpTransport.kt b/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/PtpTransport.kt
+new file mode 100644
+index 0000000..0231a27
+--- /dev/null
++++ b/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/PtpTransport.kt
+@@ -0,0 +1,109 @@
++package com.vknxworks.lumenctrl.tether.ptp
++
++import java.io.ByteArrayOutputStream
++import java.io.Closeable
++import java.io.InputStream
++
++/** The outcome of one PTP transaction: the response code and parameters, and the data the camera sent (if any). */
++class PtpResult(val code: Int, val params: IntArray, val data: ByteArray?)
++
++/**
++ * One way of reaching the camera: PTP/IP over TCP ([PtpIpClient]) or PTP over a USB cable ([PtpUsbClient]).
++ * Operations, datasets and events are the same on both; only the framing differs. Blocking; call from a
++ * background thread. One transaction at a time.
++ */
++interface PtpTransport : Closeable {
++    /** Called on the transport's event thread for every PTP event (code, params). Canon EOS uses GetEvent polling instead. */
++    var onEvent: ((Int, IntArray) -> Unit)?
++
++    /** Called once when the connection fails or closes (null when [close] was called on purpose). */
++    var onClosed: ((Throwable?) -> Unit)?
++
++    /** The name the camera gave itself during set-up, or "" when the transport has none. */
++    val cameraName: String
++
++    val isOpen: Boolean
++
++    /**
++     * A transaction whose incoming data goes to [sink] in pieces (downloads), with [progress] getting
++     * (bytes so far, total or -1).
++     */
++    fun transactTo(
++        op: Int,
++        params: IntArray,
++        dataOut: ByteArray?,
++        sink: (ByteArray, Int, Int) -> Unit,
++        progress: ((Long, Long) -> Unit)?,
++    ): PtpResult
++
++    /**
++     * A transaction that sends [total] bytes read from [source] (SendObject of a large file) without
++     * holding the file in memory. [progress] gets (bytes sent, total).
++     */
++    fun transactStreamOut(op: Int, params: IntArray, total: Long, source: InputStream, progress: ((Long, Long) -> Unit)?): PtpResult
++
++    /**
++     * A transaction with optional data out; incoming data is collected in memory, up to [MAX_IN_MEMORY]
++     * (datasets, events, thumbnails and live view frames are far smaller; files are streamed with [transactTo]).
++     */
++    fun transact(op: Int, params: IntArray = IntArray(0), dataOut: ByteArray? = null): PtpResult {
++        val buf = ByteArrayOutputStream()
++        var got = false
++        val r = transactTo(op, params, dataOut, { b, off, len ->
++            got = true
++            if (len > MAX_IN_MEMORY - buf.size()) throw PtpException("The camera sent more data than expected")
++            buf.write(b, off, len)
++        }, null)
++        return PtpResult(r.code, r.params, if (got) buf.toByteArray() else null)
++    }
++
++    companion object {
++        /** Largest answer kept in memory by [transact]. */
++        const val MAX_IN_MEMORY = 32 * 1024 * 1024
++    }
++}
++
++fun PtpTransport.ok(op: Int, params: IntArray = IntArray(0), data: ByteArray? = null): PtpResult {
++    val r = transact(op, params, data)
++    if (r.code != Rc.OK) throw PtpException("${"0x%04X".format(op)} → ${Rc.name(r.code)}", r.code)
++    return r
++}
++
++fun PtpTransport.objectInfo(handle: Int): ObjectInfo =
++    ObjectInfo.parse(handle, ok(Op.GET_OBJECT_INFO, intArrayOf(handle)).data ?: throw PtpException("No object info"))
++
++/** Whether a whole file arrived. */
++enum class Arrival { WHOLE, SHORT, UNKNOWN }
++
++/**
++ * Compares the [got] bytes with the [size] the camera lists, or else with what it [announced] when it started sending. PTP has
++ * 32 bits for a size, so a file over 4 GB (0xFFFFFFFF) has none, and 0 or less means the camera doesn't say. More bytes than
++ * expected are kept but not trusted either.
++ */
++fun arrival(got: Long, size: Long, announced: Long): Arrival {
++    val expected = size.takeIf { it in 1 until 0xFFFFFFFFL } ?: announced.takeIf { it > 0 && it != 0xFFFFFFFFL } ?: return Arrival.UNKNOWN
++    return if (got == expected) Arrival.WHOLE else if (got < expected) Arrival.SHORT else Arrival.UNKNOWN
++}
++
++/** Throws when the camera has another file under [info]'s number by now: another card, or another camera. */
++fun PtpTransport.mustStillHave(info: ObjectInfo) {
++    if (objectInfo(info.handle).key != info.key) throw NotOnCardException(info.fileName)
++}
++
++/**
++ * [info] as the camera lists it now, for a download. A file that was still being written when the camera reported it, such
++ * as a video, has grown since: the same name and time under the same number, and more bytes. Anything else is refused as in
++ * [mustStillHave], and deleting stays with that one.
++ */
++fun PtpTransport.asItIsNow(info: ObjectInfo): ObjectInfo {
++    val now = objectInfo(info.handle)
++    val grown = now.fileName == info.fileName && info.captureDate.isNotBlank() && now.captureDate == info.captureDate && now.size > info.size
++    if (now.key != info.key && !grown) throw NotOnCardException(info.fileName)
++    return now
++}
++
++/** The camera has another file under this number by now. */
++class NotOnCardException(val fileName: String) : PtpException("$fileName isn't on this card")
++
++/** Fewer bytes came than the file has. */
++class CutShortException(val fileName: String, bytes: Long) : PtpException("$fileName ended after $bytes bytes")
+diff --git a/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/PtpUsb.kt b/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/PtpUsb.kt
+new file mode 100644
+index 0000000..daf9854
+--- /dev/null
++++ b/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/PtpUsb.kt
+@@ -0,0 +1,251 @@
++package com.vknxworks.lumenctrl.tether.ptp
++
++import java.io.ByteArrayOutputStream
++import java.io.Closeable
++import java.nio.ByteBuffer
++import java.nio.ByteOrder
++
++/**
++ * PTP over USB (the USB Still Image Capture Device class, PIMA 15740 annex D). Every container is
++ * length (u32 LE, including the 12-byte header), type (u16: 1 command, 2 data, 3 response, 4 event),
++ * code (u16), transaction id (u32), then parameters or data. Pure Kotlin so it can be unit-tested on the JVM.
++ */
++object PtpUsb {
++    const val TYPE_COMMAND = 1
++    const val TYPE_DATA = 2
++    const val TYPE_RESPONSE = 3
++    const val TYPE_EVENT = 4
++
++    const val HEADER_SIZE = 12
++
++    /** Length field of a data container larger than 4 GiB: read until the transfer ends with a short packet. */
++    const val UNKNOWN_LENGTH = 0xFFFFFFFFL
++
++    /**
++     * Commands, responses and events carry at most 5 parameters (32 bytes); a little slack for cameras that
++     * pad them. Anything longer is a broken stream.
++     */
++    const val MAX_SMALL_CONTAINER = 64
++
++    // Interface class of a PTP camera: Still Image, subclass 1, protocol 1.
++    const val CLASS_STILL_IMAGE = 6
++    const val SUBCLASS_STILL_IMAGE = 1
++    const val PROTOCOL_PTP = 1
++
++    const val VENDOR_CANON = 0x04A9
++
++    // Class-specific control requests (bRequest).
++    const val REQ_CANCEL = 0x64
++    const val REQ_GET_EXTENDED_EVENT_DATA = 0x65
++    const val REQ_DEVICE_RESET = 0x66
++    const val REQ_GET_DEVICE_STATUS = 0x67
++
++    /** bmRequestType: class request to the interface, host to device / device to host. */
++    const val REQUEST_TYPE_OUT = 0x21
++    const val REQUEST_TYPE_IN = 0xA1
++
++    /** Cancel request data: Cancellation code 0x4001, then the transaction id. */
++    const val CANCEL_CODE = 0x4001
++
++    class Header(val length: Long, val type: Int, val code: Int, val transactionId: Int) {
++        /** Bytes after the header, or -1 when the length isn't known (data over 4 GiB). */
++        val payloadLength: Long get() = if (length == UNKNOWN_LENGTH) -1 else length - HEADER_SIZE
++    }
++
++    /** A command, response or event container. */
++    fun container(type: Int, code: Int, transactionId: Int, params: IntArray = IntArray(0)): ByteArray {
++        require(params.size <= 5) { "PTP allows at most 5 parameters" }
++        val len = HEADER_SIZE + 4 * params.size
++        val b = le(len).putInt(len).putShort(type.toShort()).putShort(code.toShort()).putInt(transactionId)
++        params.forEach { b.putInt(it) }
++        return b.array()
++    }
++
++    fun command(code: Int, transactionId: Int, params: IntArray = IntArray(0)): ByteArray =
++        container(TYPE_COMMAND, code, transactionId, params)
++
++    /** The 12-byte header of a data container carrying [payloadLength] bytes. */
++    fun dataHeader(code: Int, transactionId: Int, payloadLength: Long): ByteArray {
++        val total = HEADER_SIZE + payloadLength
++        val field = if (total >= UNKNOWN_LENGTH) -1 else total.toInt()
++        return le(HEADER_SIZE).putInt(field).putShort(TYPE_DATA.toShort()).putShort(code.toShort()).putInt(transactionId).array()
++    }
++
++    fun parseHeader(b: ByteArray, off: Int = 0): Header {
++        val bb = ByteBuffer.wrap(b, off, HEADER_SIZE).order(ByteOrder.LITTLE_ENDIAN)
++        val length = bb.int.toLong() and 0xFFFFFFFFL
++        val type = bb.short.toInt() and 0xFFFF
++        val code = bb.short.toInt() and 0xFFFF
++        val tid = bb.int
++        if (length < HEADER_SIZE) throw PtpException("Bad USB container length $length")
++        if (type !in TYPE_COMMAND..TYPE_EVENT) throw PtpException("Bad USB container type $type")
++        if (type != TYPE_DATA && length > MAX_SMALL_CONTAINER) throw PtpException("USB container too long ($length) for type $type")
++        return Header(length, type, code, tid)
++    }
++
++    /** The u32 parameters after a header. */
++    fun params(b: ByteArray, off: Int, len: Int): IntArray {
++        val bb = ByteBuffer.wrap(b, off, len).order(ByteOrder.LITTLE_ENDIAN)
++        return IntArray(len / 4) { bb.int }
++    }
++
++    /**
++     * A transfer that is an exact multiple of the endpoint's packet size has no short packet to end it,
++     * so the sender adds a zero-length packet.
++     */
++    fun needsZeroLengthPacket(totalLength: Long, maxPacketSize: Int): Boolean =
++        maxPacketSize > 0 && totalLength > 0 && totalLength % maxPacketSize == 0L
++
++    fun cancelRequestData(transactionId: Int): ByteArray =
++        le(6).putShort(CANCEL_CODE.toShort()).putInt(transactionId).array()
++
++    class DeviceStatus(val code: Int, val params: IntArray)
++
++    /** Get Device Status answer: wLength (u16), code (u16), then u32 parameters. */
++    fun parseDeviceStatus(b: ByteArray, n: Int): DeviceStatus? {
++        if (n < 4) return null
++        val bb = ByteBuffer.wrap(b, 0, n).order(ByteOrder.LITTLE_ENDIAN)
++        val wLength = bb.short.toInt() and 0xFFFF
++        val code = bb.short.toInt() and 0xFFFF
++        val count = ((minOf(wLength, n) - 4).coerceAtLeast(0)) / 4
++        return DeviceStatus(code, IntArray(count) { bb.int })
++    }
++
++    /**
++     * A bulk-in read of [n] bytes that is one whole response container (its length field equals [n]).
++     * libgphoto2's ptp_usb_drain_pending stops at this: the response ends what an earlier session left behind.
++     */
++    fun isWholeResponse(b: ByteArray, n: Int): Boolean {
++        if (n < HEADER_SIZE) return false
++        val bb = ByteBuffer.wrap(b, 0, HEADER_SIZE).order(ByteOrder.LITTLE_ENDIAN)
++        val length = bb.int.toLong() and 0xFFFFFFFFL
++        val type = bb.short.toInt() and 0xFFFF
++        return length == n.toLong() && type == TYPE_RESPONSE
++    }
++
++    /**
++     * bulkIn/bulkOut result of a transfer that failed straight away (a stall or another USB error), as
++     * opposed to -1 for a timeout. Android's bulkTransfer gives -1 for both; `AndroidUsbPipe` tells them
++     * apart by how long the call took.
++     */
++    const val TRANSFER_ERROR = -2
++
++    /**
++     * Transfer size after a bulk-in error that a clear-halt didn't fix: Android's documented bulkTransfer
++     * limit before Android 9, a whole number of packets at every USB speed.
++     */
++    const val SMALL_TRANSFER = 16 * 1024
++
++    private fun le(size: Int): ByteBuffer = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
++}
++
++/**
++ * The OpenSession retry rules of libgphoto2's camera_init (camlibs/ptp2/library.c), which tethers the
++ * EOS R50, R10, R7 and R6 over USB. Pure, so the order of tries is unit-tested.
++ *
++ * - OK or SessionAlreadyOpen: done.
++ * - InvalidTransactionID: try the next session id (up to 10 tries), then once more with session id 1
++ *   after a class Device Reset.
++ * - No answer, a broken answer or a USB error: class Device Reset, then try again (3 tries in all).
++ * - Any other response code: try again without a reset (3 tries in all).
++ */
++object UsbStart {
++    sealed interface Outcome {
++        data class Response(val code: Int) : Outcome
++        /** No response within the start timeout, a container that wasn't a response, or a USB error. */
++        data object NoAnswer : Outcome
++    }
++
++    sealed interface Next {
++        data object Done : Next
++        data class Retry(val sessionId: Int, val resetFirst: Boolean) : Next
++        data object GiveUp : Next
++    }
++
++    /** What to do after try number [tries] (1 for the first) with [sessionId] gave [outcome]. */
++    fun next(outcome: Outcome, tries: Int, sessionId: Int): Next {
++        if (outcome is Outcome.Response && (outcome.code == Rc.OK || outcome.code == Rc.SESSION_ALREADY_OPEN)) return Next.Done
++        var reset = false
++        if (outcome is Outcome.Response && outcome.code == Rc.INVALID_TRANSACTION_ID) {
++            if (tries < 10) return Next.Retry(sessionId + 1, false)
++            if (tries < 11) return Next.Retry(1, true)
++        } else if (outcome is Outcome.NoAnswer) {
++            reset = tries < 3
++        }
++        return if (tries < 3) Next.Retry(sessionId, reset) else Next.GiveUp
++    }
++}
++
++class PtpEvent(val code: Int, val transactionId: Int, val params: IntArray)
++
++/**
++ * Puts interrupt-endpoint transfers back together into event containers: an event can be longer than one
++ * packet on slow endpoints. Anything that doesn't look like an event is dropped so the stream resyncs.
++ */
++class UsbEventAssembler {
++    private val pending = ByteArrayOutputStream()
++
++    fun feed(b: ByteArray, n: Int): List<PtpEvent> {
++        if (n <= 0) return emptyList()
++        pending.write(b, 0, n)
++        val out = ArrayList<PtpEvent>()
++        while (true) {
++            val bytes = pending.toByteArray()
++            if (bytes.size < PtpUsb.HEADER_SIZE) break
++            val h = runCatching { PtpUsb.parseHeader(bytes) }.getOrNull()
++            if (h == null || h.type != PtpUsb.TYPE_EVENT) {
++                pending.reset()
++                break
++            }
++            val len = h.length.toInt()
++            if (bytes.size < len) break
++            out += PtpEvent(h.code, h.transactionId, PtpUsb.params(bytes, PtpUsb.HEADER_SIZE, len - PtpUsb.HEADER_SIZE))
++            pending.reset()
++            if (bytes.size > len) pending.write(bytes, len, bytes.size - len)
++        }
++        return out
++    }
++}
++
++/**
++ * The USB endpoints of one camera, as [PtpUsbClient] needs them. The Android implementation is
++ * `usb/AndroidUsbPipe.kt`; the unit tests use a simulated camera.
++ */
++interface UsbPipe : Closeable {
++    /** Packet size of the bulk endpoints (512 on high-speed USB). */
++    val maxPacketSize: Int
++
++    /** Packet size of the interrupt endpoint, or 0 when the camera has none. */
++    val interruptPacketSize: Int
++
++    /** False once the cable was pulled or the pipe was closed. */
++    val isAttached: Boolean
++
++    /** Sends [len] bytes (0 sends a zero-length packet). Returns the bytes sent, or -1. */
++    fun bulkOut(b: ByteArray, off: Int, len: Int, timeoutMs: Int): Int
++
++    /**
++     * One bulk-in transfer of at most [len] bytes (a multiple of [maxPacketSize]). It ends early at a short or
++     * zero-length packet. Returns the bytes read (0 for a zero-length packet), -1 on timeout, or
++     * [PtpUsb.TRANSFER_ERROR] when the transfer failed at once (a stall or another USB error).
++     */
++    fun bulkIn(b: ByteArray, off: Int, len: Int, timeoutMs: Int): Int
++
++    /** One interrupt-in transfer (events). Returns the bytes read, or -1 on timeout or error. */
++    fun interruptIn(b: ByteArray, len: Int, timeoutMs: Int): Int
++
++    /** Class request Cancel (0x64) for [transactionId]. */
++    fun cancelRequest(transactionId: Int): Boolean
++
++    /** Class request Get Device Status (0x67), or null when the camera doesn't answer it. */
++    fun deviceStatus(): PtpUsb.DeviceStatus?
++
++    /** Class request Device Reset (0x66): the camera drops any half-done transaction and its session. */
++    fun deviceReset(): Boolean
++
++    /** Standard request CLEAR_FEATURE(ENDPOINT_HALT) on the bulk-in endpoint, after a stalled read. */
++    fun clearHaltIn(): Boolean = false
++
++    /** One line about the device and its endpoints, for error reports. */
++    fun describe(): String = "bulk packet size $maxPacketSize, interrupt packet size $interruptPacketSize"
++}
+diff --git a/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/PtpUsbClient.kt b/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/PtpUsbClient.kt
+new file mode 100644
+index 0000000..5b30891
+--- /dev/null
++++ b/app/src/main/java/com/vknxworks/lumenctrl/tether/ptp/PtpUsbClient.kt
+@@ -0,0 +1,514 @@
++package com.vknxworks.lumenctrl.tether.ptp
++
++import java.io.ByteArrayInputStream
++import java.io.InputStream
++
++/**
++ * The USB transport: PTP containers over the camera's bulk-out and bulk-in endpoints, events on its
++ * interrupt endpoint. Blocking; call from a background thread. One transaction at a time.
++ *
++ * Bulk-in is read as a stream of transfers, so a container split over several transfers, several
++ * containers in one transfer, and zero-length packets after a container that fills its last packet are
++ * all handled the same way.
++ */
++class PtpUsbClient(
++    private val pipe: UsbPipe,
++    override val cameraName: String = "",
++    /** One bulk transfer's timeout. */
++    private val transferTimeoutMs: Int = 5_000,
++    /** How long the camera may stay silent while we wait for data or a response. */
++    private val answerTimeoutMs: Long = 60_000,
++) : PtpTransport {
++
++    override var onEvent: ((Int, IntArray) -> Unit)? = null
++    override var onClosed: ((Throwable?) -> Unit)? = null
++
++    private val closeLock = Any()
++    @Volatile private var closed = false
++    override val isOpen get() = !closed
++
++    private var lastTid = 0
++    private var sessionOpen = false
++
++    /** What happened while connecting (and any USB trouble later), for the error report. At most [LOG_LINES] lines. */
++    private val log = java.util.concurrent.CopyOnWriteArrayList<String>()
++    val setupLog: List<String> get() = log.toList()
++
++    /** What the client is doing right now, for error messages ("0x1002 OpenSession: waiting for the response"). */
++    @Volatile private var phase = "starting"
++
++    /** Bulk-in errors in a row (not timeouts); see [readTransfer]. */
++    private var inErrors = 0
++
++    /** While an OpenSession try runs ([openSession]): when it gives up waiting. 0 otherwise. */
++    private var startDeadlineNs = 0L
++
++    /** An OpenSession try got no usable answer: try again instead of closing the connection. */
++    private class StartNoAnswer(message: String) : Exception(message)
++
++    /** Transfer size: large, and a whole number of packets so only the last transfer of a container is short. */
++    private val chunk = (CHUNK / pipe.maxPacketSize.coerceAtLeast(1)).coerceAtLeast(1) * pipe.maxPacketSize.coerceAtLeast(1)
++    private val inBuf = ByteArray(chunk)
++    /** Bytes asked for per bulk-in transfer: [chunk], or [PtpUsb.SMALL_TRANSFER] after repeated USB errors. */
++    private var inLen = chunk
++    private var inPos = 0
++    private var inEnd = 0
++    private val outBuf = ByteArray(chunk)
++    private var eventThread: Thread? = null
++
++    /** Something on the phone's side failed mid-transaction (the file, the storage): cancel, keep the session. */
++    private class LocalFailure(cause: Throwable) : Exception(cause)
++
++    private fun note(line: String) {
++        if (log.size < LOG_LINES) log.add(line)
++    }
++
++    /**
++     * Asks the camera's status (Get Device Status, for the report only), reads whatever an earlier session
++     * left unread on the bulk-in endpoint, then starts listening for events.
++     *
++     * No Device Reset here: libgphoto2 found that an EOS R50 with an interrupted session recovers by
++     * itself unless it gets a class reset, and only resets when OpenSession goes unanswered ([openSession]).
++     */
++    fun start() {
++        phase = "Get Device Status"
++        val status = runCatching { pipe.deviceStatus() }.getOrNull()
++        note(
++            if (status == null) "Get Device Status (0x67): no answer"
++            else "Get Device Status (0x67): ${Rc.describe(status.code)}" +
++                if (status.params.isEmpty()) "" else " " + status.params.joinToString(" ") { "0x%08X".format(it) },
++        )
++        phase = "reading left-over data"
++        val left = drainPending()
++        note("Left over on bulk-in from an earlier session: $left bytes")
++        if (pipe.interruptPacketSize > 0) {
++            eventThread = Thread({ eventLoop() }, "ptpusb-events").apply { isDaemon = true; start() }
++        }
++    }
++
++    /**
++     * libgphoto2's ptp_usb_drain_pending: a Canon EOS R50 or M50 doesn't answer OpenSession while the data
++     * or response of an interrupted session is still unread. Reads single packets with a short timeout
++     * (pending data arrives at once) until nothing comes or a whole response container ends it.
++     */
++    private fun drainPending(): Long {
++        val size = pipe.maxPacketSize.coerceAtLeast(1)
++        var total = 0L
++        val until = System.nanoTime() + DRAIN_LIMIT_MS * 1_000_000L
++        var n = pipe.bulkIn(inBuf, 0, size, PENDING_TIMEOUT_MS)
++        while (!closed && System.nanoTime() < until) {
++            // A zero-length packet may end the data before the response.
++            if (n == 0) n = pipe.bulkIn(inBuf, 0, size, PENDING_TIMEOUT_MS)
++            if (n <= 0) break
++            total += n
++            if (PtpUsb.isWholeResponse(inBuf, n)) break
++            n = pipe.bulkIn(inBuf, 0, size, PENDING_TIMEOUT_MS)
++        }
++        inPos = 0
++        inEnd = 0
++        return total
++    }
++
++    /**
++     * OpenSession over USB with libgphoto2's retries ([UsbStart]): each try waits [START_TIMEOUT_MS] for the
++     * answer; no answer means a class Device Reset and another try. Returns the last response (the caller
++     * checks its code), or throws when the camera never answered. Transaction id 0, as the standard says.
++     */
++    @Synchronized
++    fun openSession(sessionId: Int = 1): PtpResult {
++        var sid = sessionId
++        var tries = 0
++        while (true) {
++            if (closed) throw PtpException("Not connected")
++            tries++
++            var result: PtpResult? = null
++            val outcome: UsbStart.Outcome = try {
++                val r = openSessionTry(sid)
++                result = r
++                note("OpenSession($sid) try $tries: ${Rc.describe(r.code)}")
++                UsbStart.Outcome.Response(r.code)
++            } catch (e: StartNoAnswer) {
++                note("OpenSession($sid) try $tries: ${e.message}")
++                UsbStart.Outcome.NoAnswer
++            }
++            when (val next = UsbStart.next(outcome, tries, sid)) {
++                UsbStart.Next.Done -> {
++                    sessionOpen = true
++                    lastTid = 0
++                    return result ?: PtpResult(Rc.OK, IntArray(0), null)
++                }
++                is UsbStart.Next.Retry -> {
++                    if (next.resetFirst) {
++                        val ok = runCatching { pipe.deviceReset() }.getOrDefault(false)
++                        note("Device Reset (0x66): ${if (ok) "sent" else "refused or failed"}")
++                        inPos = 0
++                        inEnd = 0
++                    }
++                    sid = next.sessionId
++                }
++                UsbStart.Next.GiveUp -> {
++                    if (result != null) return result
++                    throw PtpException("0x1002 OpenSession: no answer after $tries tries")
++                }
++            }
++        }
++    }
++
++    private fun openSessionTry(sid: Int): PtpResult {
++        startDeadlineNs = System.nanoTime() + START_TIMEOUT_MS * 1_000_000L
++        try {
++            phase = "0x1002 OpenSession: sending the command"
++            send(PtpUsb.command(Op.OPEN_SESSION, 0, intArrayOf(sid)))
++            phase = "0x1002 OpenSession: waiting for the response"
++            return receive(0, { _, _, _ -> }, null)
++        } catch (e: StartNoAnswer) {
++            inPos = 0
++            inEnd = 0
++            throw e
++        } catch (e: UsbDetachedException) {
++            throw e
++        } catch (e: LocalFailure) {
++            throw StartNoAnswer("broken answer")
++        } catch (e: PtpException) {
++            if (closed) throw e
++            // A container that doesn't parse: start over with an empty buffer.
++            inPos = 0
++            inEnd = 0
++            throw StartNoAnswer("broken answer: ${e.message}")
++        } finally {
++            startDeadlineNs = 0L
++        }
++    }
++
++    private fun eventLoop() {
++        val size = pipe.interruptPacketSize
++        val b = ByteArray(size)
++        val assembler = UsbEventAssembler()
++        while (!closed) {
++            val n = pipe.interruptIn(b, size, 500)
++            if (closed) return
++            if (n > 0) {
++                for (e in assembler.feed(b, n)) runCatching { onEvent?.invoke(e.code, e.params) }
++            } else if (!pipe.isAttached) {
++                fail(UsbDetachedException())
++                return
++            }
++        }
++    }
++
++    // ---------- Transactions ----------
++
++    @Synchronized
++    override fun transactTo(
++        op: Int,
++        params: IntArray,
++        dataOut: ByteArray?,
++        sink: (ByteArray, Int, Int) -> Unit,
++        progress: ((Long, Long) -> Unit)?,
++    ): PtpResult = transaction(op) { tid ->
++        phase = "${Rc.name(op)}: sending the command"
++        send(PtpUsb.command(op, tid, params))
++        if (dataOut != null) {
++            phase = "${Rc.name(op)}: sending data"
++            sendData(op, tid, dataOut.size.toLong(), ByteArrayInputStream(dataOut), null)
++        }
++        phase = "${Rc.name(op)}: waiting for data or the response"
++        receive(tid, sink, progress)
++    }
++
++    @Synchronized
++    override fun transactStreamOut(op: Int, params: IntArray, total: Long, source: InputStream, progress: ((Long, Long) -> Unit)?): PtpResult =
++        transaction(op) { tid ->
++            phase = "${Rc.name(op)}: sending the command"
++            send(PtpUsb.command(op, tid, params))
++            phase = "${Rc.name(op)}: sending data"
++            sendData(op, tid, total, source, progress)
++            phase = "${Rc.name(op)}: waiting for the response"
++            receive(tid, { _, _, _ -> }, null)
++        }
++
++    private inline fun transaction(op: Int, block: (Int) -> PtpResult): PtpResult {
++        if (closed) throw PtpException("Not connected")
++        phase = "${Rc.name(op)}: starting"
++        // GetDeviceInfo before a session and OpenSession itself use transaction id 0, as the standard says.
++        val tid = if (!sessionOpen && (op == Op.OPEN_SESSION || op == Op.GET_DEVICE_INFO)) 0 else ++lastTid
++        try {
++            val r = block(tid)
++            if (op == Op.OPEN_SESSION && (r.code == Rc.OK || r.code == Rc.SESSION_ALREADY_OPEN)) {
++                sessionOpen = true
++                lastTid = 0
++            }
++            if (op == Op.CLOSE_SESSION) {
++                sessionOpen = false
++                lastTid = 0
++            }
++            return r
++        } catch (e: LocalFailure) {
++            cancel(tid)
++            throw e.cause ?: e
++        } catch (e: Exception) {
++            // The stream is out of step (or gone): this connection can't be trusted any more.
++            if (!closed) fail(e)
++            throw if (e is PtpException) e else PtpException("$phase: ${e.javaClass.simpleName} ${e.message.orEmpty()}".trim())
++        }
++    }
++
++    // ---------- Out ----------
++
++    private fun send(container: ByteArray) {
++        writeFully(container, 0, container.size)
++        if (PtpUsb.needsZeroLengthPacket(container.size.toLong(), pipe.maxPacketSize)) zeroLengthPacket()
++    }
++
++    /** Data phase out: header and data in whole-packet transfers, then a zero-length packet if needed. */
++    private fun sendData(op: Int, tid: Int, size: Long, source: InputStream, progress: ((Long, Long) -> Unit)?) {
++        val buf = outBuf
++        PtpUsb.dataHeader(op, tid, size).copyInto(buf)
++        var filled = PtpUsb.HEADER_SIZE
++        var sent = 0L
++        while (true) {
++            val want = minOf((buf.size - filled).toLong(), size - sent).toInt()
++            var n = 0
++            try {
++                while (n < want) {
++                    val r = source.read(buf, filled + n, want - n)
++                    if (r < 0) break
++                    n += r
++                }
++            } catch (e: java.io.IOException) {
++                throw LocalFailure(e)
++            }
++            if (n < want) throw LocalFailure(PtpException("The file ended early"))
++            filled += n
++            sent += n
++            writeFully(buf, 0, filled)
++            progress?.invoke(sent, size)
++            if (sent >= size) break
++            filled = 0
++        }
++        if (PtpUsb.needsZeroLengthPacket(PtpUsb.HEADER_SIZE + size, pipe.maxPacketSize)) zeroLengthPacket()
++    }
++
++    private fun writeFully(b: ByteArray, off: Int, len: Int) {
++        var o = off
++        var left = len
++        while (left > 0) {
++            if (closed) throw PtpException("Not connected")
++            val n = pipe.bulkOut(b, o, left, OUT_TIMEOUT_MS)
++            if (n <= 0) gone("bulk-out of $left bytes returned ${transferResult(n)}")
++            o += n
++            left -= n
++        }
++    }
++
++    private fun zeroLengthPacket() {
++        val n = pipe.bulkOut(outBuf, 0, 0, OUT_TIMEOUT_MS)
++        if (n < 0) gone("zero-length bulk-out returned ${transferResult(n)}")
++    }
++
++    // ---------- In ----------
++
++    private fun receive(tid: Int, sink: (ByteArray, Int, Int) -> Unit, progress: ((Long, Long) -> Unit)?): PtpResult {
++        while (true) {
++            val h = PtpUsb.parseHeader(readSmall(PtpUsb.HEADER_SIZE))
++            when (h.type) {
++                PtpUsb.TYPE_DATA -> readData(h, sink, progress)
++                PtpUsb.TYPE_RESPONSE -> {
++                    val p = readSmall(h.length.toInt() - PtpUsb.HEADER_SIZE)
++                    // A late response to an earlier, cancelled transaction: skip it.
++                    if (h.transactionId != tid) continue
++                    return PtpResult(h.code, PtpUsb.params(p, 0, p.size), null)
++                }
++                else -> readSmall(h.length.toInt() - PtpUsb.HEADER_SIZE) // an event or command on bulk-in: not ours
++            }
++        }
++    }
++
++    private fun readData(h: PtpUsb.Header, sink: (ByteArray, Int, Int) -> Unit, progress: ((Long, Long) -> Unit)?) {
++        val total = h.payloadLength
++        var received = 0L
++        if (total >= 0) {
++            while (received < total) {
++                if (inPos == inEnd) fill()
++                val k = minOf((inEnd - inPos).toLong(), total - received).toInt()
++                deliver(sink, k)
++                received += k
++                progress?.invoke(received, total)
++            }
++        } else {
++            // Over 4 GiB: the data ends with the first transfer that isn't full.
++            while (true) {
++                val k = inEnd - inPos
++                if (k > 0) {
++                    deliver(sink, k)
++                    received += k
++                    progress?.invoke(received, -1)
++                }
++                if (lastShort) break
++                if (!readTransfer()) break
++            }
++        }
++    }
++
++    private fun deliver(sink: (ByteArray, Int, Int) -> Unit, k: Int) {
++        try {
++            sink(inBuf, inPos, k)
++        } catch (t: Throwable) {
++            throw LocalFailure(t)
++        }
++        inPos += k
++    }
++
++    private fun readSmall(n: Int): ByteArray {
++        val out = ByteArray(n)
++        var o = 0
++        while (o < n) {
++            if (inPos == inEnd) fill()
++            val k = minOf(n - o, inEnd - inPos)
++            inBuf.copyInto(out, o, inPos, inPos + k)
++            inPos += k
++            o += k
++        }
++        return out
++    }
++
++    /** The last transfer ended with a short packet (not a full buffer). */
++    private var lastShort = true
++
++    /** Reads transfers until one has bytes (zero-length packets are skipped). */
++    private fun fill() {
++        while (!readTransfer()) {
++            // zero-length packet: the end of an earlier container, keep reading
++        }
++    }
++
++    /**
++     * One bulk-in transfer into the buffer; false when it was a zero-length packet.
++     *
++     * A transfer that fails at once ([PtpUsb.TRANSFER_ERROR], not a timeout) gets libgphoto2's remedy first:
++     * clear the halt on the bulk-in endpoint and read again. If it fails again the transfers get smaller
++     * ([PtpUsb.SMALL_TRANSFER]); a third error in a row ends the connection with the details.
++     */
++    private fun readTransfer(): Boolean {
++        val start = startDeadlineNs
++        val deadline = if (start != 0L) start else System.nanoTime() + answerTimeoutMs * 1_000_000
++        val perCall = if (start != 0L) minOf(transferTimeoutMs, START_TIMEOUT_MS) else transferTimeoutMs
++        var timeouts = 0
++        while (true) {
++            if (closed) throw PtpException("Not connected")
++            val n = pipe.bulkIn(inBuf, 0, inLen, perCall)
++            if (n >= 0) {
++                inErrors = 0
++                inPos = 0
++                inEnd = n
++                lastShort = n < inLen
++                return n > 0
++            }
++            if (!pipe.isAttached) gone("bulk-in returned ${transferResult(n)}")
++            if (n == PtpUsb.TRANSFER_ERROR) {
++                inErrors++
++                if (inErrors == 1) {
++                    val ok = runCatching { pipe.clearHaltIn() }.getOrDefault(false)
++                    note("$phase: bulk-in USB error; clear halt ${if (ok) "sent" else "failed"}, reading again")
++                    continue
++                }
++                val mps = pipe.maxPacketSize.coerceAtLeast(1)
++                val small = (PtpUsb.SMALL_TRANSFER / mps).coerceAtLeast(1) * mps
++                if (inErrors == 2 && inLen > small) {
++                    note("$phase: bulk-in USB error again; reading $small bytes per transfer instead of $inLen")
++                    inLen = small
++                    continue
++                }
++                val msg = "$phase: bulk-in failed with a USB error $inErrors times in a row (transfer size $inLen)"
++                note(msg)
++                if (start != 0L) throw StartNoAnswer("bulk-in failed with a USB error")
++                val e = PtpException(msg)
++                fail(e)
++                throw e
++            }
++            timeouts++
++            if (System.nanoTime() > deadline) {
++                if (start != 0L) throw StartNoAnswer("no answer within $START_TIMEOUT_MS ms")
++                val msg = "$phase: no answer (bulk-in timed out $timeouts times, $perCall ms each)"
++                note(msg)
++                val e = PtpException(msg)
++                fail(e)
++                throw e
++            }
++        }
++    }
++
++    private fun transferResult(n: Int): String = when (n) {
++        PtpUsb.TRANSFER_ERROR -> "a USB error"
++        -1 -> "a timeout"
++        else -> n.toString()
++    }
++
++    /**
++     * Cancel (class request 0x64), then throw away what the camera still sends for that transaction until
++     * Get Device Status says it's ready again. The session stays open.
++     */
++    private fun cancel(tid: Int) {
++        if (closed) return
++        runCatching { pipe.cancelRequest(tid) }
++        val until = System.nanoTime() + 5_000_000_000L
++        while (!closed && System.nanoTime() < until) {
++            val status = runCatching { pipe.deviceStatus() }.getOrNull()
++            val n = pipe.bulkIn(inBuf, 0, inLen, 200)
++            if (n < 0 && (status == null || status.code == Rc.OK)) break
++            if (!pipe.isAttached) break
++        }
++        inPos = 0
++        inEnd = 0
++    }
++
++    // ---------- Closing ----------
++
++    private fun gone(what: String): Nothing {
++        if (closed) throw PtpException("Not connected")
++        // During an OpenSession try a failed transfer is one more reason to retry, unless the cable is out.
++        if (pipe.isAttached && startDeadlineNs != 0L) throw StartNoAnswer(what)
++        note("$phase: $what")
++        val e = if (!pipe.isAttached) UsbDetachedException() else PtpException("The connection to the camera was lost ($phase: $what)")
++        fail(e)
++        throw e
++    }
++
++    /** The cable was pulled: end the connection now (in-flight calls fail with [UsbDetachedException]). */
++    fun detached() = fail(UsbDetachedException())
++
++    private fun fail(t: Throwable) {
++        synchronized(closeLock) {
++            if (closed) return
++            closed = true
++        }
++        runCatching { pipe.close() }
++        onClosed?.invoke(t)
++    }
++
++    override fun close() {
++        synchronized(closeLock) {
++            if (closed) return
++            closed = true
++        }
++        runCatching { pipe.close() }
++        onClosed?.invoke(null)
++    }
++
++    companion object {
++        /** 256 KiB per transfer: a whole number of packets at every USB speed. */
++        const val CHUNK = 256 * 1024
++        private const val OUT_TIMEOUT_MS = 30_000
++
++        /** libgphoto2's USB_CANON_START_TIMEOUT: Canon cameras "occasionally need 2 retries" of OpenSession. */
++        const val START_TIMEOUT_MS = 1_500
++
++        /** libgphoto2's USB_CANON_PENDING_TIMEOUT: data left by an earlier session arrives at once. */
++        const val PENDING_TIMEOUT_MS = 10
++
++        /** Upper bound for reading left-over data (a whole interrupted download could be waiting). */
++        private const val DRAIN_LIMIT_MS = 10_000L
++
++        private const val LOG_LINES = 60
++    }
++}
+diff --git a/app/src/main/java/com/vknxworks/lumenctrl/tether/usb/AndroidUsbPipe.kt b/app/src/main/java/com/vknxworks/lumenctrl/tether/usb/AndroidUsbPipe.kt
+new file mode 100644
+index 0000000..4072b9b
+--- /dev/null
++++ b/app/src/main/java/com/vknxworks/lumenctrl/tether/usb/AndroidUsbPipe.kt
+@@ -0,0 +1,184 @@
++package com.vknxworks.lumenctrl.tether.usb
++
++import android.hardware.usb.UsbConstants
++import android.hardware.usb.UsbDevice
++import android.hardware.usb.UsbDeviceConnection
++import android.hardware.usb.UsbEndpoint
++import android.hardware.usb.UsbInterface
++import android.hardware.usb.UsbManager
++import com.vknxworks.lumenctrl.tether.ptp.PtpUsb
++import com.vknxworks.lumenctrl.tether.ptp.UsbOpenException
++import com.vknxworks.lumenctrl.tether.ptp.UsbPipe
++
++/**
++ * The camera's PTP interface through Android's USB host API: bulk-in, bulk-out and interrupt-in endpoints,
++ * and the class requests on endpoint 0.
++ *
++ * Closing waits for transfers that are still running on other threads before the connection is released,
++ * so a transfer never runs on a closed connection.
++ */
++class AndroidUsbPipe private constructor(
++    private val manager: UsbManager,
++    private val device: UsbDevice,
++    private val conn: UsbDeviceConnection,
++    private val iface: UsbInterface,
++    private val epIn: UsbEndpoint,
++    private val epOut: UsbEndpoint,
++    private val epEvent: UsbEndpoint?,
++) : UsbPipe {
++
++    override val maxPacketSize: Int = minOf(epIn.maxPacketSize, epOut.maxPacketSize).coerceAtLeast(8)
++    override val interruptPacketSize: Int = epEvent?.maxPacketSize ?: 0
++
++    private val lock = Any()
++    private var users = 0
++    private var closing = false
++    private var released = false
++    @Volatile private var gone = false
++
++    override val isAttached: Boolean get() = !gone && !closing
++
++    /** Runs one transfer unless the pipe is closing; the last transfer out releases the connection. */
++    private inline fun use(block: () -> Int): Int {
++        synchronized(lock) {
++            if (closing) return -1
++            users++
++        }
++        try {
++            val n = block()
++            // -1 is a timeout or an error; tell them apart by whether the camera is still attached.
++            if (n < 0 && !manager.deviceList.containsKey(device.deviceName)) gone = true
++            return n
++        } finally {
++            synchronized(lock) {
++                users--
++                if (closing && users == 0) release()
++            }
++        }
++    }
++
++    override fun bulkOut(b: ByteArray, off: Int, len: Int, timeoutMs: Int): Int = use { timed(timeoutMs) { conn.bulkTransfer(epOut, b, off, len, timeoutMs) } }
++
++    override fun bulkIn(b: ByteArray, off: Int, len: Int, timeoutMs: Int): Int = use { timed(timeoutMs) { conn.bulkTransfer(epIn, b, off, len, timeoutMs) } }
++
++    /**
++     * Android's bulkTransfer returns -1 for a timeout and for every other error alike. A -1 that came back in
++     * less than half the timeout wasn't a timeout: report it as [PtpUsb.TRANSFER_ERROR] (a stall, or the
++     * kernel refusing the transfer), so the client can clear the halt or use smaller transfers.
++     */
++    private inline fun timed(timeoutMs: Int, block: () -> Int): Int {
++        val t0 = System.nanoTime()
++        val n = block()
++        if (n >= 0 || timeoutMs < 100) return n
++        val ms = (System.nanoTime() - t0) / 1_000_000
++        return if (ms < timeoutMs / 2) PtpUsb.TRANSFER_ERROR else n
++    }
++
++    override fun clearHaltIn(): Boolean =
++        use {
++            conn.controlTransfer(
++                REQUEST_TYPE_STANDARD_ENDPOINT_OUT, REQUEST_CLEAR_FEATURE, FEATURE_ENDPOINT_HALT,
++                epIn.address, null, 0, CONTROL_TIMEOUT_MS,
++            )
++        } >= 0
++
++    override fun describe(): String = describeDevice(device) +
++        "; claimed interface ${iface.id} (alt ${iface.alternateSetting}); bulk-in 0x%02X %d bytes, bulk-out 0x%02X %d bytes, interrupt %s".format(
++            epIn.address, epIn.maxPacketSize, epOut.address, epOut.maxPacketSize,
++            epEvent?.let { "0x%02X %d bytes".format(it.address, it.maxPacketSize) } ?: "none",
++        )
++
++    override fun interruptIn(b: ByteArray, len: Int, timeoutMs: Int): Int {
++        val ep = epEvent ?: return -1
++        return use { conn.bulkTransfer(ep, b, 0, len, timeoutMs) }
++    }
++
++    override fun cancelRequest(transactionId: Int): Boolean {
++        val data = PtpUsb.cancelRequestData(transactionId)
++        return use { conn.controlTransfer(PtpUsb.REQUEST_TYPE_OUT, PtpUsb.REQ_CANCEL, 0, iface.id, data, data.size, CONTROL_TIMEOUT_MS) } >= 0
++    }
++
++    override fun deviceStatus(): PtpUsb.DeviceStatus? {
++        val b = ByteArray(64)
++        val n = use { conn.controlTransfer(PtpUsb.REQUEST_TYPE_IN, PtpUsb.REQ_GET_DEVICE_STATUS, 0, iface.id, b, b.size, CONTROL_TIMEOUT_MS) }
++        return PtpUsb.parseDeviceStatus(b, n)
++    }
++
++    override fun deviceReset(): Boolean =
++        use { conn.controlTransfer(PtpUsb.REQUEST_TYPE_OUT, PtpUsb.REQ_DEVICE_RESET, 0, iface.id, null, 0, CONTROL_TIMEOUT_MS) } >= 0
++
++    override fun close() {
++        synchronized(lock) {
++            if (closing) return
++            closing = true
++            if (users == 0) release()
++        }
++    }
++
++    private fun release() {
++        if (released) return
++        released = true
++        runCatching { conn.releaseInterface(iface) }
++        runCatching { conn.close() }
++    }
++
++    companion object {
++        private const val CONTROL_TIMEOUT_MS = 2_000
++
++        // USB 2.0 spec 9.4.1/9.4.5: CLEAR_FEATURE(ENDPOINT_HALT) to an endpoint, what libusb_clear_halt sends.
++        private const val REQUEST_TYPE_STANDARD_ENDPOINT_OUT = 0x02
++        private const val REQUEST_CLEAR_FEATURE = 0x01
++        private const val FEATURE_ENDPOINT_HALT = 0x00
++
++        /** The USB ids and interfaces of [device], for error reports. */
++        fun describeDevice(device: UsbDevice): String {
++            val ifaces = (0 until device.interfaceCount).joinToString(", ") {
++                val i = device.getInterface(it)
++                "#${i.id}/${i.alternateSetting} class ${i.interfaceClass}/${i.interfaceSubclass}/${i.interfaceProtocol}"
++            }
++            val name = runCatching { device.productName }.getOrNull()?.trim().orEmpty()
++            val version = runCatching { device.version }.getOrNull().orEmpty()
++            return "USB %04X:%04X \"%s\" (USB device version %s), %d configuration(s), interfaces: %s".format(
++                device.vendorId, device.productId, name, version, device.configurationCount, ifaces,
++            )
++        }
++
++        /** The camera's PTP interface: Still Image class 6, subclass 1, protocol 1 (or any class 6 interface). */
++        fun ptpInterface(device: UsbDevice): UsbInterface? {
++            val all = (0 until device.interfaceCount).map { device.getInterface(it) }
++            return all.firstOrNull {
++                it.interfaceClass == PtpUsb.CLASS_STILL_IMAGE && it.interfaceSubclass == PtpUsb.SUBCLASS_STILL_IMAGE &&
++                    it.interfaceProtocol == PtpUsb.PROTOCOL_PTP
++            } ?: all.firstOrNull { it.interfaceClass == PtpUsb.CLASS_STILL_IMAGE }
++        }
++
++        /** Opens the camera's PTP interface. Needs the user's USB permission for [device]. */
++        fun open(manager: UsbManager, device: UsbDevice): AndroidUsbPipe {
++            if (!manager.hasPermission(device)) throw UsbOpenException("UsbManager.hasPermission is false for this device")
++            val iface = ptpInterface(device) ?: throw UsbOpenException("No still-image (class 6) interface")
++            var epIn: UsbEndpoint? = null
++            var epOut: UsbEndpoint? = null
++            var epEvent: UsbEndpoint? = null
++            for (i in 0 until iface.endpointCount) {
++                val ep = iface.getEndpoint(i)
++                when {
++                    ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK && ep.direction == UsbConstants.USB_DIR_IN -> if (epIn == null) epIn = ep
++                    ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK && ep.direction == UsbConstants.USB_DIR_OUT -> if (epOut == null) epOut = ep
++                    ep.type == UsbConstants.USB_ENDPOINT_XFER_INT && ep.direction == UsbConstants.USB_DIR_IN -> if (epEvent == null) epEvent = ep
++                }
++            }
++            if (epIn == null || epOut == null) throw UsbOpenException("Interface ${iface.id} has no bulk-in and bulk-out endpoints")
++            val conn = try {
++                manager.openDevice(device)
++            } catch (e: Exception) {
++                throw UsbOpenException("UsbManager.openDevice threw ${e.javaClass.simpleName}: ${e.message.orEmpty()}")
++            } ?: throw UsbOpenException("UsbManager.openDevice returned null (the device is gone or can't be opened)")
++            // force = true: take the interface from the system's own MTP/PTP handler (e.g. the Files app).
++            if (!conn.claimInterface(iface, true)) {
++                conn.close()
++                throw UsbOpenException("claimInterface(interface ${iface.id}, force) returned false (another app or the system holds it)")
++            }
++            return AndroidUsbPipe(manager, device, conn, iface, epIn, epOut, epEvent)
++        }
++    }
++}
+diff --git a/app/src/main/java/com/vknxworks/lumenctrl/ui/CameraImportScreen.kt b/app/src/main/java/com/vknxworks/lumenctrl/ui/CameraImportScreen.kt
+index 41d692d..639122f 100644
+--- a/app/src/main/java/com/vknxworks/lumenctrl/ui/CameraImportScreen.kt
++++ b/app/src/main/java/com/vknxworks/lumenctrl/ui/CameraImportScreen.kt
+@@ -203,6 +203,7 @@ private fun DeviceList(vm: LumenViewModel) {
+                         MonoLabel(tr(R.string.tap_to_open_the_card))
+                     }
+                     CtrlButton(tr(R.string.open_text), onClick = { vm.connectCamera(d) }, style = CtrlButtonStyle.Accent)
++                    CtrlButton("Shoot & edit", onClick = { vm.startTether(d) })
+                 }
+             }
+         }
