@@ -56,7 +56,7 @@ Part of the [Ctrl series](#the-ctrl-series) by VKNXWorks.
   - Metadata policy: keep it without location (the default), keep all, or strip all
   - Optional watermark, and an optional edit record in the file
   - Save to the gallery or share; one photo or a batch
-- **Library export and import:** your whole library (originals, edits, versions, ratings, flags, albums, AI masks, denoised copies, removals, music, your presets and LUTs) in one ZIP file, to move to a new phone or keep as a backup; importing adds only what's missing and never replaces or deletes anything
+- **Library export and import:** your whole library (originals, edits, versions, ratings, flags, albums, AI masks, denoised copies, removals, music, your presets and LUTs) in one file, encrypted with a password you choose, to move to a new phone or keep as a backup; importing adds only what's missing and never replaces or deletes anything
 - **Settings export and import:** your privacy switches, accent and export defaults in a small file; importing shows every setting it would change first, never touches the app lock, and can only make privacy stricter (it can turn "Hide in screenshots" or "Hide in recent apps" on but never off, and can't make exports keep more metadata than you chose)
 - **App lock** with an app PIN and optional fingerprint, the same as every Ctrl app, and **Hide in screenshots** / **Hide in recent apps** (all off until you turn them on)
 - **In your language:** English, Dutch, French and German, following the phone's language setting, or the language you pick for LumenCtrl in Android's per-app language setting (no setting in the app itself)
@@ -98,7 +98,7 @@ If the Obtainium button doesn't open the app, add `https://github.com/VoidedKN0X
 - **HDR:** in **Edit > Light**, turn on **HDR**. Export it with **Ultra HDR** on to keep the extra brightness.
 - **Export:** tap the download button at the top right. In the library, long-press to select several photos and export, rate, flag, add to an album or paste an edit onto all of them; **Create** makes a collage, an HDR merge or a reel.
 - **Settings** (gear in the library): privacy, accent color, storage, library backup and About.
-- **Library backup:** **Settings > Library backup > Export** writes everything to one ZIP file wherever you choose (a folder, a USB stick, a file manager). On another phone, **Import** reads it, shows what it will add, and adds only what isn't there yet.
+- **Library backup:** **Settings > Library backup > Export** writes everything to one file, encrypted with a password you choose, wherever you want it (a folder, a USB stick, a file manager). On another phone, **Import** reads it, shows what it will add, and adds only what isn't there yet.
 
 ## Is it safe to install?
 
