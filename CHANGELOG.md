@@ -7,7 +7,7 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 ## v0.13.8 (2026-12-30)
 
 ### Fixed
-- **With large text, the choices for the long edge of an exported picture are whole.** In Dutch and French the last digit of "1080" was cut off. They wrap to the next line now.
+- **With large text, the choices for the long edge of an exported picture are whole.** In Dutch and French the last digit of "1080" was cut off. They wrap to the next line now. So do the formats and the choices for the metadata, which went on past the edge of the sheet.
 - With large text, a question uses more of the screen and scrolls as a whole, as it did with the phone on its side.
 - With large text, the name of an album gets more lines instead of ending in dots.
 - A settings file that only wants to turn off a privacy switch says that your settings are already the same. Before, it asked to replace settings without naming any, and changed nothing.
