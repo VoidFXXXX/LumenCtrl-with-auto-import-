@@ -4,6 +4,14 @@ What changed in each LumenCtrl release. Every release on the [Releases page](htt
 
 To publish a new version: bump `versionCode` and `versionName` in `app/build.gradle.kts`, add a section here, and push to `main`. Pushes without a version bump only build; they don't make a release.
 
+## v0.13.8 (2026-12-30)
+
+### Fixed
+- **With large text, the choices for the long edge of an exported picture are whole.** In Dutch and French the last digit of "1080" was cut off. They wrap to the next line now.
+- With large text, a question uses more of the screen and scrolls as a whole, as it did with the phone on its side.
+- With large text, the name of an album gets more lines instead of ending in dots.
+- A settings file that only wants to turn off a privacy switch says that your settings are already the same. Before, it asked to replace settings without naming any, and changed nothing.
+
 ## v0.13.7 (2026-12-29)
 
 Checked before this release was published, with test builds shrunk like the released ones and made-up photos, edits, albums and presets, without network permission and without a crash. **On a Samsung Galaxy S9:** updating from 0.13.6 with the app lock on, where photos, edits, albums, presets and settings stayed; a wrong PIN; turning the lock off and on again with a restart after each; typing a text for a photo while the phone changed from dark to light and was turned both ways; the settings file, also when Android had ended LumenCtrl behind the file page, and reading it in again; exporting a photo as JPEG, PNG, WebP, HEIC and AVIF; saving a preset, and importing a LUT. **On an Android emulator:** changing between light and dark in the editor, with a question, the export sheet and typed passwords open, on the lock page and while LumenCtrl was in the background; the library file without and with a password, a wrong password, and reading it into an empty LumenCtrl; Android ending LumenCtrl behind the file page, also with the app lock on and the PIN typed only after a minute, and a photo shared to it after that; a video with music, played and exported while the phone changed between light and dark; "Can't be read" and "Forgot PIN?" in German and French at the largest text, upright and on the side; and fingerprint unlock with the emulator's own finger: it asks for the PIN first, a finger nobody saved is refused, and a finger added afterwards asks for the PIN again. **Not tried:** taking a photo, importing from a camera, a full storage, and a real finger.

@@ -85,7 +85,7 @@ object CtrlType {
     val label = TextStyle(fontFamily = SystemSans, fontSize = 11.sp, letterSpacing = 0.em, fontWeight = FontWeight.W500)
     /** Mono values next to rows, e.g. "+0.30 EV". */
     val value = TextStyle(fontFamily = SystemSans, fontSize = 12.sp, fontWeight = FontWeight.W500)
-    /** Screen headline, e.g. "VKLab". */
+    /** Screen headline, e.g. "Photos". */
     val display = TextStyle(fontFamily = SystemSans, fontSize = 56.sp, lineHeight = 53.sp, letterSpacing = (-0.04).em, fontWeight = FontWeight.W700)
     val title = TextStyle(fontFamily = SystemSans, fontSize = 18.sp, fontWeight = FontWeight.W600)
     val body = TextStyle(fontFamily = SystemSans, fontSize = 16.sp, fontWeight = FontWeight.W500)

@@ -443,3 +443,7 @@ fun CtrlSnackbar(data: SnackbarData) {
         }
     }
 }
+
+/** Two more lines with large text, where a title of one line would end in dots. */
+@Composable
+internal fun textLines(normal: Int): Int = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) normal + 2 else normal

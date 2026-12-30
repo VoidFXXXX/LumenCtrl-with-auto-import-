@@ -2,6 +2,7 @@ package com.vknxworks.lumenctrl.ui
 
 import com.vknxworks.lumenctrl.R
 import com.vknxworks.lumenctrl.tr
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,7 +58,7 @@ fun ExportSheet(initial: ExportOptions, count: Int, onDismiss: () -> Unit, onExp
             )
         }
         MonoLabel(tr(R.string.long_edge))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SIZES.forEach { (label, v) -> CtrlChip(com.vknxworks.lumenctrl.labelOf(label), o.maxDim == v, onClick = { o = o.copy(maxDim = v) }) }
         }
         if (!o.format.heif) {

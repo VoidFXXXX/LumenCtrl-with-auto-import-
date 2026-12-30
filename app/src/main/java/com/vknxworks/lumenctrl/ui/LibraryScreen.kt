@@ -3,6 +3,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.style.TextOverflow
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlAlertDialog
+import com.vknxworks.lumenctrl.ui.ctrl.textLines
 import com.vknxworks.lumenctrl.ui.ctrl.islandSource
 import com.vknxworks.lumenctrl.ui.ctrl.islandBar
 
@@ -234,7 +235,7 @@ private fun Header(vm: LumenViewModel, onNewAlbum: () -> Unit, onRenameAlbum: ()
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MonoLabel(if (album != null) tr(R.string.album) else tr(R.string.library_originals_untouched))
-            Text(album?.name ?: tr(R.string.photos), style = CtrlType.display, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(album?.name ?: tr(R.string.photos), style = CtrlType.display, color = c.text, maxLines = textLines(1), overflow = TextOverflow.Ellipsis)
             val edited = vm.allPhotos.count { it.edited }
             Text(
                 if (album != null) tr(R.string.x_photos, vm.photos.size) else tr(R.string.x_total_x_edited, vm.allPhotos.size, edited),
