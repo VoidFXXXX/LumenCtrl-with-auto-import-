@@ -196,51 +196,6 @@ jobs:
           name: LumenCtrl-unsigned-apk
           path: unsigned
 
-      - name: Sign the APK
-        id: sign
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          KEY_ALIAS: ${{ vars.KEY_ALIAS || secrets.KEY_ALIAS }}
-          TAG: ${{ needs.version.outputs.tag }}
-          BUILT_SHA256: ${{ needs.build.outputs.apk_sha256 }}
-        run: |
-          set -euo pipefail
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::No KEYSTORE_BASE64 secret set - refusing to publish an APK that isn't signed with the release key. Add the release key secrets."
-            exit 1
-          fi
-          in="unsigned/LumenCtrl-${TAG}-unsigned.apk"
-          # The file the build job made, byte for byte.
-          echo "$BUILT_SHA256  $in" | sha256sum -c -
-
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
-          echo "Android build-tools: $tools"
-          mkdir -p work out
-          # Gradle already aligns the APK; align only if it isn't (signing must come after aligning).
-          if "${tools}zipalign" -c -P 16 4 "$in"; then
-            cp "$in" work/aligned.apk
-          else
-            "${tools}zipalign" -P 16 -f 4 "$in" work/aligned.apk
-          fi
-
-          umask 077
-          ks="$RUNNER_TEMP/release.jks"
-          trap 'rm -f "$ks"' EXIT
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ks"
-          # APK Signature Scheme v2 and v3, with the same key as every earlier release (those were v2
-          # only), so this installs as an update over them. v3 is what lets the key be replaced later
-          # without anyone reinstalling (a rotation record signed by this key); minSdk 35 phones all
-          # read v3. Passwords are read from the environment, never the command line.
-          "${tools}apksigner" sign \
-            --ks "$ks" --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
-            --v1-signing-enabled false --v2-signing-enabled true \
-            --v3-signing-enabled true --v4-signing-enabled false \
-            --out "out/LumenCtrl-${TAG}.apk" work/aligned.apk
-          rm -f "$ks"
-          echo "release_signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Remove keystore
         if: always()
