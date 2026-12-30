@@ -106,8 +106,7 @@ private fun LazyListScope.paramSections(vm: LumenViewModel, params: List<Param>)
 private fun PanelHeader(left: String, right: String? = null, rightAccent: Boolean = false) {
     val c = Ctrl.colors
     Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        MonoLabel(left)
-        Spacer(Modifier.weight(1f))
+        MonoLabel(left, Modifier.weight(1f).padding(end = 12.dp))
         if (right != null) MonoLabel(right, color = if (rightAccent) c.accentText else c.muted)
     }
 }
