@@ -35,10 +35,10 @@ fun CtrlAlertDialog(
     guard: Boolean = false,
     shape: Shape = CardShape,
     // The text scrolls when large letters leave too little room. Not for a text with its own scrolling. On a low
-    // screen (a phone on its side) every text scrolls, together with the title.
+    // screen (a phone on its side) and with large text every text scrolls, together with the title.
     scrolls: Boolean = false,
 ) {
-    val low = text != null && with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+    val low = text != null && with(LocalDensity.current) { fontScale >= 1.3f || LocalWindowInfo.current.containerSize.height.toDp() < 480.dp }
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {

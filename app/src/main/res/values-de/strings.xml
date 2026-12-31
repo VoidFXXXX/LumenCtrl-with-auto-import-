@@ -228,8 +228,8 @@
     <string name="watermark">Wasserzeichen</string>
     <string name="text_in_the_bottom_right_corner">Text in der unteren rechten Ecke</string>
     <string name="your_name">© Dein Name</string>
-    <string name="embed_edit_record">Bearbeitungsprotokoll einbetten</string>
-    <string name="stores_the_edit_settings_in_the">Speichert die Bearbeitungseinstellungen in den EXIF-Daten der Datei</string>
+    <string name="embed_edit_record">Bearbeitungs\u00ADprotokoll einbetten</string>
+    <string name="stores_the_edit_settings_in_the">Speichert die Bearbeitungs\u00ADeinstellungen in den EXIF-Daten der Datei</string>
     <string name="ultra_hdr">Ultra HDR</string>
     <string name="adds_a_gain_map_for_hdr">Fügt eine Gain-Map für HDR-Bildschirme hinzu, wenn die Bearbeitung HDR nutzt</string>
     <string name="save_to_gallery">In Galerie speichern</string>
@@ -468,7 +468,7 @@
     <string name="delete_lut">LUT löschen</string>
     <string name="delete_lut_text">Fotos und Videos, die sie verwenden, verlieren diesen Look. Die LUT wird endgültig gelöscht.</string>
     <string name="lut_hint">Importiere eine 3D-LUT (.cube-Datei) aus einer Color-Grading-App oder einem LUT-Paket, um ihren Look hier zu verwenden.</string>
-    <string name="heif_no_metadata">HEIC und AVIF werden ohne Metadaten gespeichert: keine Kameradaten, kein Datum, kein Standort und kein Bearbeitungsprotokoll</string>
+    <string name="heif_no_metadata">HEIC und AVIF werden ohne Metadaten gespeichert: keine Kameradaten, kein Datum, kein Standort und kein Bearbeitungs\u00ADprotokoll</string>
     <string name="avif_not_on_this_phone">AVIF braucht einen AV1-Encoder, den dieses Smartphone nicht hat</string>
     <!-- Text and drawing layers -->
     <string name="text_and_draw">Text und Zeichnen</string>

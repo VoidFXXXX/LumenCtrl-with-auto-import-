@@ -1,5 +1,9 @@
 package com.vknxworks.lumenctrl.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import com.vknxworks.lumenctrl.ui.ctrl.pulseBackground
 import com.vknxworks.lumenctrl.R
 import com.vknxworks.lumenctrl.tr
@@ -150,7 +154,9 @@ fun CollageScreen(vm: LumenViewModel) {
             if (p == null) CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp)
             else Image(p.asImageBitmap(), androidx.compose.ui.res.stringResource(com.vknxworks.lumenctrl.R.string.collage_preview), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
         }
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // With the phone on its side, or large text, the choices scroll and leave the picture its room.
+        val most = (LocalConfiguration.current.screenHeightDp * 0.55f).dp
+        Column(Modifier.heightIn(max = most).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MonoLabel(tr(R.string.layout))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(layouts) { i, _ -> CtrlChip(tr(R.string.layout_x, i + 1), template % layouts.size == i, onClick = { template = i }) }

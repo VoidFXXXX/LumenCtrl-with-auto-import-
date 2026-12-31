@@ -106,8 +106,7 @@ private fun LazyListScope.paramSections(vm: LumenViewModel, params: List<Param>)
 private fun PanelHeader(left: String, right: String? = null, rightAccent: Boolean = false) {
     val c = Ctrl.colors
     Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        MonoLabel(left)
-        Spacer(Modifier.weight(1f))
+        MonoLabel(left, Modifier.weight(1f).padding(end = 12.dp))
         if (right != null) MonoLabel(right, color = if (rightAccent) c.accentText else c.muted)
     }
 }
@@ -164,7 +163,7 @@ fun PresetPanel(vm: LumenViewModel) {
                 MonoLabel(tr(R.string.save_current_look_hint), Modifier.padding(start = 4.dp, top = 6.dp))
             }
             if (mine != null) {
-                Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CtrlButton(tr(R.string.rename), onClick = { dialog = "rename" }, style = CtrlButtonStyle.Ghost)
                     CtrlButton(tr(R.string.delete_preset), onClick = { dialog = "delete" }, icon = Icons.Outlined.Delete, style = CtrlButtonStyle.Ghost)
                 }
@@ -215,7 +214,7 @@ private fun LutTools(vm: LumenViewModel) {
         if (current != null && info == null) MonoLabel(tr(R.string.this_lut_was_deleted), color = Ctrl.colors.muted)
         if (info != null) {
             ParamSlider(vm, Param.LUT_AMOUNT)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CtrlButton(tr(R.string.rename), onClick = { dialog = "rename" }, style = CtrlButtonStyle.Ghost)
                 CtrlButton(tr(R.string.delete_lut), onClick = { dialog = "delete" }, icon = Icons.Outlined.Delete, style = CtrlButtonStyle.Ghost)
             }
@@ -302,7 +301,7 @@ private fun GroupTools(vm: LumenViewModel, st: EditorState) {
             }
             LutTools(vm)
         }
-        Group.BLUR -> row {
+        Group.BLUR -> FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CtrlChip(tr(R.string.radial), vm.params[Param.BLUR_MODE] < 0.5f, onClick = { vm.edit(tr(R.string.blur_mode)) { it.with(Param.BLUR_MODE, 0f) } })
             CtrlChip(tr(R.string.tilt_shift), vm.params[Param.BLUR_MODE] >= 0.5f, onClick = { vm.edit(tr(R.string.blur_mode)) { it.with(Param.BLUR_MODE, 1f) } })
             CtrlChip(tr(R.string.set_focus), st.pickFocus, onClick = { st.pickFocus = !st.pickFocus }, icon = Icons.Outlined.CenterFocusStrong)
@@ -330,7 +329,7 @@ private fun DenoiseTools(vm: LumenViewModel) {
             }
             MonoLabel(tr(R.string.x_model_on_device_keep_editor_open, vm.denoiseModel?.label ?: ""))
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CtrlButton(
                     if (vm.denoised == null) tr(R.string.quality) else tr(R.string.redo_quality),
                     onClick = { vm.runDenoise(com.vknxworks.lumenctrl.edit.Denoiser.Model.QUALITY) },
@@ -359,7 +358,7 @@ private fun HdrTools(vm: LumenViewModel, st: EditorState) {
     val on = vm.params[Param.HDR_ON] >= 0.5f
     val supported = com.vknxworks.lumenctrl.render.Hdr.supported
     Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CtrlChip(tr(R.string.hdr), on, onClick = {
                 vm.edit(if (on) tr(R.string.hdr_off) else tr(R.string.hdr_on)) { it.with(Param.HDR_ON, if (on) 0f else 1f) }
                 if (on) { st.vizHdr = false; st.hdrView = false }
@@ -400,7 +399,7 @@ private fun CurvePanel(vm: LumenViewModel, st: EditorState) {
     val channelColors = listOf(c.text, Color(0xFFFF5A5A), Color(0xFF4CD964), Color(0xFF5A8CFF))
     LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 listOf(tr(R.string.rgb), tr(R.string.red), tr(R.string.green), tr(R.string.blue)).forEachIndexed { i, name ->
                     CtrlChip(name, st.curveChannel == i, onClick = { st.curveChannel = i }, swatch = if (i == 0) null else channelColors[i])
                 }
@@ -532,7 +531,7 @@ fun MasksPanel(vm: LumenViewModel, st: EditorState) {
             }
         }
         if (sel == null) {
-            Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(tr(R.string.local_adjustments), style = com.vknxworks.lumenctrl.ui.ctrl.CtrlType.title, color = c.text)
                 Text(
                     tr(R.string.select_a_subject_sky_background_or),
@@ -549,7 +548,7 @@ fun MasksPanel(vm: LumenViewModel, st: EditorState) {
         }
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     CtrlChip(tr(R.string.invert), sel.invert, icon = Icons.Outlined.InvertColors, onClick = { update(tr(R.string.invert_mask), false) { it.copy(invert = !it.invert) } })
                     CtrlChip(
                         tr(R.string.overlay), st.showMaskOverlay,
@@ -604,9 +603,9 @@ fun HealPanel(vm: LumenViewModel, st: EditorState) {
         if (live) vm.setLiveParams(next, label) else vm.edit(label) { next }
     }
     Column(Modifier.fillMaxSize()) {
-        Row(
+        FlowRow(
             Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             CtrlChip(tr(R.string.spots), st.healMode == HealMode.SPOT, onClick = { st.healMode = HealMode.SPOT })
             CtrlChip(tr(R.string.remove_object), st.healMode == HealMode.REMOVE, icon = Icons.Outlined.AutoFixHigh, onClick = { st.healMode = HealMode.REMOVE })
@@ -623,7 +622,7 @@ fun HealPanel(vm: LumenViewModel, st: EditorState) {
             }
             if (sel != null) {
                 item {
-                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         CtrlChip(tr(R.string.heal), !sel.clone, onClick = { update(tr(R.string.heal_mode), false) { it.copy(clone = false) } })
                         CtrlChip(tr(R.string.clone), sel.clone, onClick = { update(tr(R.string.clone_mode), false) { it.copy(clone = true) } })
                         CtrlChip(tr(R.string.delete), false, icon = Icons.Outlined.Delete, onClick = {
@@ -658,7 +657,7 @@ private fun RemovePanel(vm: LumenViewModel, st: EditorState) {
             )
         }
         item {
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CtrlButton(
                     tr(R.string.remove), icon = Icons.Outlined.AutoFixHigh, style = CtrlButtonStyle.Accent,
                     onClick = {
@@ -706,7 +705,7 @@ fun CropPanel(vm: LumenViewModel) {
             }
         }
         item {
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CtrlChip(tr(R.string.rotate), false, icon = Icons.Outlined.Rotate90DegreesCw, onClick = {
                     vm.edit(tr(R.string.rotate)) { p -> p.copy(quarterTurns = (p.quarterTurns + 1) % 4, crop = com.vknxworks.lumenctrl.model.CropRect.FULL) }
                 })

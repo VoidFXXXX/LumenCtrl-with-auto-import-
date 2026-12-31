@@ -541,7 +541,8 @@ class LumenViewModel(app: Application) : AndroidViewModel(app), com.vknxworks.lu
                     Settings.parseFile(text, com.vknxworks.lumenctrl.ui.ctrl.ACCENTS.size)
                 }
             }.onSuccess { incoming ->
-                if (incoming == Settings.Incoming(settings.hideInScreenshots, settings.hideInRecents, settings.accent, settings.export)) {
+                // Compared as it would be applied: a file can't loosen a privacy switch, so that alone changes nothing.
+                if (settings.stricter(incoming) == Settings.Incoming(settings.hideInScreenshots, settings.hideInRecents, settings.accent, settings.export)) {
                     message = tr(R.string.settings_already_the_same)
                 } else pendingSettings = incoming
             }.onFailure { message = tr(R.string.not_a_lumenctrl_settings_file) }

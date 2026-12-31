@@ -2,11 +2,10 @@ package com.vknxworks.lumenctrl.ui
 
 import com.vknxworks.lumenctrl.R
 import com.vknxworks.lumenctrl.tr
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Share
@@ -45,8 +44,8 @@ fun ExportSheet(initial: ExportOptions, count: Int, onDismiss: () -> Unit, onExp
 
     CtrlSheet(if (count == 1) tr(R.string.export) else tr(R.string.export_x_photos, count), onDismiss, scrolls = true) {
         MonoLabel(tr(R.string.format))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(formats) { f -> CtrlChip(f.label, o.format == f, onClick = { o = o.copy(format = f) }) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            formats.forEach { f -> CtrlChip(f.label, o.format == f, onClick = { o = o.copy(format = f) }) }
         }
         if (o.format.heif) MonoLabel(tr(R.string.heif_no_metadata))
         else if (!avifOk) MonoLabel(tr(R.string.avif_not_on_this_phone))
@@ -57,13 +56,13 @@ fun ExportSheet(initial: ExportOptions, count: Int, onDismiss: () -> Unit, onExp
             )
         }
         MonoLabel(tr(R.string.long_edge))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SIZES.forEach { (label, v) -> CtrlChip(com.vknxworks.lumenctrl.labelOf(label), o.maxDim == v, onClick = { o = o.copy(maxDim = v) }) }
         }
         if (!o.format.heif) {
             MonoLabel(tr(R.string.metadata))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(MetadataMode.entries) { m -> CtrlChip(m.label, o.metadata == m, onClick = { o = o.copy(metadata = m) }) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetadataMode.entries.forEach { m -> CtrlChip(m.label, o.metadata == m, onClick = { o = o.copy(metadata = m) }) }
             }
         }
         CtrlSwitchRow(tr(R.string.watermark), tr(R.string.text_in_the_bottom_right_corner), watermarkOn) { watermarkOn = it }

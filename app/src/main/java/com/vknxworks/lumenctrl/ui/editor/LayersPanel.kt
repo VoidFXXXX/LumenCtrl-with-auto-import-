@@ -1,5 +1,6 @@
 package com.vknxworks.lumenctrl.ui.editor
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,9 +66,9 @@ fun LayersPanel(vm: LumenViewModel, st: EditorState) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(
+        FlowRow(
             Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             CtrlChip(tr(R.string.text), st.layerMode == LayerMode.TEXT, icon = Icons.Outlined.TextFields, onClick = { st.layerMode = LayerMode.TEXT })
             CtrlChip(tr(R.string.draw), st.layerMode == LayerMode.DRAW, icon = Icons.Outlined.Brush, onClick = { st.layerMode = LayerMode.DRAW; st.selectedLayer = null })
@@ -76,7 +77,7 @@ fun LayersPanel(vm: LumenViewModel, st: EditorState) {
         LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
             if (st.layerMode == LayerMode.TEXT) {
                 item {
-                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         CtrlButton(tr(R.string.add_text), onClick = { dialog = "add" }, icon = Icons.Outlined.Add, style = CtrlButtonStyle.Accent)
                         if (sel != null) {
                             CtrlButton(tr(R.string.edit_text), onClick = { dialog = "edit" }, icon = Icons.Outlined.Edit)

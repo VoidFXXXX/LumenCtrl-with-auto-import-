@@ -3,6 +3,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.style.TextOverflow
 import com.vknxworks.lumenctrl.ui.ctrl.CtrlAlertDialog
+import com.vknxworks.lumenctrl.ui.ctrl.textLines
 import com.vknxworks.lumenctrl.ui.ctrl.islandSource
 import com.vknxworks.lumenctrl.ui.ctrl.islandBar
 
@@ -19,6 +20,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -234,7 +237,7 @@ private fun Header(vm: LumenViewModel, onNewAlbum: () -> Unit, onRenameAlbum: ()
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MonoLabel(if (album != null) tr(R.string.album) else tr(R.string.library_originals_untouched))
-            Text(album?.name ?: tr(R.string.photos), style = CtrlType.display, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(album?.name ?: tr(R.string.photos), style = CtrlType.display, color = c.text, maxLines = textLines(1), overflow = TextOverflow.Ellipsis)
             val edited = vm.allPhotos.count { it.edited }
             Text(
                 if (album != null) tr(R.string.x_photos, vm.photos.size) else tr(R.string.x_total_x_edited, vm.allPhotos.size, edited),
@@ -273,15 +276,19 @@ private fun Header(vm: LumenViewModel, onNewAlbum: () -> Unit, onRenameAlbum: ()
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SelectionHeader(vm: LumenViewModel) {
     val c = Ctrl.colors
-    Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        CtrlIconButton(Icons.Outlined.Close, tr(R.string.clear_selection), vm::clearSelection)
-        Spacer(Modifier.size(14.dp))
-        Column(Modifier.weight(1f)) {
-            MonoLabel(tr(R.string.selected))
-            Text("${vm.selection.size}", style = CtrlType.title, color = c.text)
+    // Large text: "Select all" takes a line of its own, instead of pressing the word beside it into a narrow column.
+    FlowRow(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CtrlIconButton(Icons.Outlined.Close, tr(R.string.clear_selection), vm::clearSelection)
+            Spacer(Modifier.size(14.dp))
+            Column {
+                MonoLabel(tr(R.string.selected))
+                Text("${vm.selection.size}", style = CtrlType.title, color = c.text)
+            }
         }
         CtrlButton(tr(R.string.select_all), onClick = vm::selectAll, icon = Icons.Outlined.SelectAll, style = CtrlButtonStyle.Ghost)
     }
