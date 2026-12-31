@@ -107,7 +107,11 @@ fun InfoSheet(vm: LumenViewModel, onDismiss: () -> Unit) {
                     tr(R.string.flag) to when (m.flag) { 1 -> tr(R.string.pick); -1 -> tr(R.string.reject); else -> tr(R.string.none) },
                 )
                 rows.forEach { (k, v) ->
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    // Large text: the value stands under its name, which was broken in the narrow column.
+                    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        MonoLabel(k)
+                        Text(v, style = CtrlType.value, color = c.text)
+                    } else Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
                         MonoLabel(k, Modifier.weight(0.35f))
                         Text(v, style = CtrlType.value, color = c.text, modifier = Modifier.weight(0.65f))
                     }
