@@ -1,6 +1,5 @@
 package com.vknxworks.lumenctrl.ui.ctrl
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 
@@ -220,7 +219,7 @@ data class NavItem(val label: String, val icon: ImageVector)
 fun CtrlNavPill(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val pill = RoundedCornerShape(percent = 50)
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
-    // Large text: the chosen name gets smaller letters, or a second line, so that the other buttons keep their size.
+    // The chosen name gets a second line, or smaller letters, so that the other buttons keep their size.
     val most = (maxWidth - 12.dp - 36.dp * (items.size - 1)).coerceAtLeast(60.dp)
     Row(
         Modifier.fillMaxWidth().height(60.dp)
@@ -243,7 +242,7 @@ fun CtrlNavPill(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit, mo
                         Spacer(Modifier.width(8.dp))
                         Text(
                             item.label, style = CtrlType.button.copy(lineHeight = androidx.compose.ui.unit.TextUnit(1.1f, androidx.compose.ui.unit.TextUnitType.Em)), color = fg,
-                            maxLines = if (' ' in item.label && LocalDensity.current.fontScale >= 1.3f) 2 else 1, overflow = TextOverflow.Ellipsis,
+                            maxLines = if (' ' in item.label) 2 else 1, overflow = TextOverflow.Ellipsis,
                             autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = CtrlType.button.fontSize * 0.45f, maxFontSize = CtrlType.button.fontSize, stepSize = androidx.compose.ui.unit.TextUnit(0.5f, androidx.compose.ui.unit.TextUnitType.Sp)),
                         )
                     }
