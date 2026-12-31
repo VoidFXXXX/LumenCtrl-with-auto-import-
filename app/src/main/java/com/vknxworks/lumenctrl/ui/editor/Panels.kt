@@ -603,9 +603,9 @@ fun HealPanel(vm: LumenViewModel, st: EditorState) {
         if (live) vm.setLiveParams(next, label) else vm.edit(label) { next }
     }
     Column(Modifier.fillMaxSize()) {
-        Row(
+        FlowRow(
             Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             CtrlChip(tr(R.string.spots), st.healMode == HealMode.SPOT, onClick = { st.healMode = HealMode.SPOT })
             CtrlChip(tr(R.string.remove_object), st.healMode == HealMode.REMOVE, icon = Icons.Outlined.AutoFixHigh, onClick = { st.healMode = HealMode.REMOVE })

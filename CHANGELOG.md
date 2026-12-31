@@ -11,6 +11,7 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 - With large text, a question uses more of the screen and scrolls as a whole, as it did with the phone on its side.
 - **With large text, "Reset" under "Crop" can be tapped.** It had no room beside "Rotate", "Flip" and "Auto". These and the other rows of buttons in the editor wrap to the next line now.
 - With large text, the explanation under "Masks" can be scrolled to its end. The settings of a collage scroll too, also with the phone on its side.
+- With large text, a choice with a long name, such as "Objekt entfernen" in German, gets a line of its own or a second line instead of being cut off.
 - With large text, "Selected" above the chosen photos is one word on one line again, with "Select all" under it. In French it stood in four pieces.
 - With large text or the phone on its side, the buttons for the tools in the editor keep their size. A long name, such as "Text und Zeichnen", pushed the others together. In "Info", each value stands under its name.
 - With large text, the name of an album gets more lines instead of ending in dots.

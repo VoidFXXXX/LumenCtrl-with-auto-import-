@@ -236,7 +236,7 @@ fun CtrlNavPill(items: List<NavItem>, selected: Int, onSelect: (Int) -> Unit, mo
                 onClick = { onSelect(i) }, shape = pill, color = bg,
                 modifier = (if (on) Modifier.widthIn(max = most) else Modifier.weight(1f)).height(48.dp).semantics { contentDescription = item.label },
             ) {
-                Row(Modifier.padding(horizontal = if (on) 18.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                Row(Modifier.padding(horizontal = if (!on) 0.dp else if (most < 130.dp) 10.dp else 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     Icon(item.icon, null, tint = fg, modifier = Modifier.size(20.dp))
                     if (on) {
                         Spacer(Modifier.width(8.dp))
@@ -264,17 +264,20 @@ fun CtrlChip(
     swatch: Color? = null,
 ) {
     val c = Ctrl.colors
-    Surface(
-        onClick = onClick, shape = RoundedCornerShape(percent = 50),
-        color = if (selected) PulseColors.TabFill else PulseColors.Tile,
-        border = null,
-        modifier = modifier.height(36.dp),
-    ) {
-        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val fg = if (selected) PulseColors.TabInk else c.text
-            if (swatch != null) { StatusDot(swatch, size = 10); Spacer(Modifier.width(8.dp)) }
-            if (icon != null) { Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
-            Text(text, style = CtrlType.button.copy(fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp)), color = fg)
+    // (as high as its text: a long one takes two lines; Material's 48 dp around it would push the rows apart)
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides androidx.compose.ui.unit.Dp.Unspecified) {
+        Surface(
+            onClick = onClick, shape = RoundedCornerShape(percent = 50),
+            color = if (selected) PulseColors.TabFill else PulseColors.Tile,
+            border = null,
+            modifier = modifier.heightIn(min = 36.dp),
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                val fg = if (selected) PulseColors.TabInk else c.text
+                if (swatch != null) { StatusDot(swatch, size = 10); Spacer(Modifier.width(8.dp)) }
+                if (icon != null) { Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
+                Text(text, style = CtrlType.button.copy(fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp)), color = fg)
+            }
         }
     }
 }
