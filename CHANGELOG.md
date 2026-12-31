@@ -6,6 +6,8 @@ To publish a new version: bump `versionCode` and `versionName` in `app/build.gra
 
 ## v0.13.8 (2026-12-31)
 
+Checked before this release was published, with made-up pictures, with test copies that can't use the internet, and without a crash of LumenCtrl. **On a Samsung Galaxy S9,** with copies shrunk like the released one: a picture was imported in 0.13.7 and the app lock was turned on; after the update the PIN opened LumenCtrl and the picture was still there. In Dutch with the largest text, "1080" on the export sheet was cut to "108" in 0.13.7 and is whole now. The app lock was turned off and on again, each with a restart. The library and the settings were looked at with the largest text upright, and on their side with the largest and the normal text. **On an Android emulator:** a settings file that changes nothing, in 0.13.7 and in this version. With copies that measure every page: German and French with the largest text upright, German on its side with the largest and the normal text, with the editor's tools, menus, panels and questions open. On the emulator the picture in the editor stays black; the pages around it were looked at there. **Not tried:** the camera, a video, choosing a subject with AI, and a real finger.
+
 ### Fixed
 - **With large text, the choices for the long edge of an exported picture are whole.** In Dutch and French the last digit of "1080" was cut off. They wrap to the next line now. So do the formats and the choices for the metadata, which went on past the edge of the sheet.
 - With large text, a question uses more of the screen and scrolls as a whole, as it did with the phone on its side.
